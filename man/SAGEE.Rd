@@ -34,9 +34,9 @@ SAGEE(
 
 \item{num_archetypes}{A positive integer specifying the number of species archetypes to fit.}
 
-\item{start_alpha}{An optional matrix of starting values for the archetypal coefficients, with \code{num_archetypes} rows and \code{ncol(model.matrix(Xalpha_formula, data))} columns.}
+\item{start_alpha}{An optional matrix of starting values for the archetypal coefficients, with \code{num_archetypes} rows and the number of columns induced by \code{Xalpha_formula} in \code{data}.}
 
-\item{start_beta}{An optional matrix of starting values for the species-specific coefficients, with \code{ncol(model.matrix(Xbeta_formula, data))} rows and \code{ncol(y)} columns.}
+\item{start_beta}{An optional matrix of starting values for the species-specific coefficients, with the number of rows induced by \code{Xbeta_formula} in \code{data} and \code{ncol(y)} columns.}
 
 \item{working_correlation_control}{Working correlation structure among the rows of \code{y} within each species. A named list with the following components:
 \itemize{
@@ -72,8 +72,8 @@ An object of class \code{"sagee"} containing the following components (not neces
 \item \code{call} The matched function call.
 \item \code{converged} Logical value indicating whether the algorithm converged.
 \item \code{Xalpha_formula/Xbeta_formula/data/family/working_correlation_control} As per the input arguments.
-\item \code{archetypal_coefficients} Estimated matrix of archetypal coefficients, with \code{num_archetypes} rows and \code{ncol(model.matrix(Xalpha_formula, data))} columns. Row \eqn{g} contains the estimated coefficient vector for archetype \eqn{g}.
-\item \code{species_coefficients} Estimated matrix of species-specific coefficients, with \code{ncol(model.matrix(Xbeta_formula, data))} rows and \code{ncol(y)} columns. Column \eqn{i} contains the estimated species-specific coefficient vector for species \eqn{i}.
+\item \code{archetypal_coefficients} Estimated matrix of archetypal coefficients. Row \eqn{g} contains the estimated coefficient vector for archetype \eqn{g}.
+\item \code{species_coefficients} Estimated matrix of species-specific coefficients, with \code{ncol(y)} columns. Column \eqn{i} contains the estimated species-specific coefficient vector for species \eqn{i}.
 \item \code{dispersion_parameters} Estimated vector of species-specific dispersion parameters (as appropriate).
 \item \code{power_parameters} Estimated vector of species-specific power parameters (as appropriate).
 \item \code{species_groupings} Estimated species allocations to archetypes.

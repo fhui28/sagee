@@ -19,8 +19,8 @@
 #' @param data A data frame containing the variables referenced by `Xalpha_formula` and `Xbeta_formula`.
 #' @param family A `family` object describing the assumed link function and marginal mean-variance relationship. Currently supported families include Gaussian, binary, Poisson, gamma, inverse Gaussian, along with the negative binomial distribution with a log link function courtesy of the custom [nb2()] function, and the Tweedie distribution with a log link function courtesy of the custom [tweedielogfam()] function.
 #' @param num_archetypes A positive integer specifying the number of species archetypes to fit.
-#' @param start_alpha An optional matrix of starting values for the archetypal coefficients, with `num_archetypes` rows and `ncol(model.matrix(Xalpha_formula, data))` columns.
-#' @param start_beta An optional matrix of starting values for the species-specific coefficients, with `ncol(model.matrix(Xbeta_formula, data))` rows and `ncol(y)` columns.
+#' @param start_alpha An optional matrix of starting values for the archetypal coefficients, with `num_archetypes` rows and the number of columns induced by `Xalpha_formula` in `data`.
+#' @param start_beta An optional matrix of starting values for the species-specific coefficients, with the number of rows induced by `Xbeta_formula` in `data` and `ncol(y)` columns.
 #' @param working_correlation_control Working correlation structure among the rows of `y` within each species. A named list with the following components:
 #' \itemize{
 #'  \item \code{cor_type} A character string specifying the type of working correlation structure. Currently available options are `"independence"`, `"matern"`, `"NNGP"`, and `"supplied"`.
@@ -57,8 +57,8 @@
 #'   \item \code{call} The matched function call.
 #'   \item \code{converged} Logical value indicating whether the algorithm converged.
 #'   \item \code{Xalpha_formula/Xbeta_formula/data/family/working_correlation_control} As per the input arguments.
-#'   \item \code{archetypal_coefficients} Estimated matrix of archetypal coefficients, with `num_archetypes` rows and `ncol(model.matrix(Xalpha_formula, data))` columns. Row \eqn{g} contains the estimated coefficient vector for archetype \eqn{g}.
-#'   \item \code{species_coefficients} Estimated matrix of species-specific coefficients, with `ncol(model.matrix(Xbeta_formula, data))` rows and `ncol(y)` columns. Column \eqn{i} contains the estimated species-specific coefficient vector for species \eqn{i}.
+#'   \item \code{archetypal_coefficients} Estimated matrix of archetypal coefficients. Row \eqn{g} contains the estimated coefficient vector for archetype \eqn{g}.
+#'   \item \code{species_coefficients} Estimated matrix of species-specific coefficients, with `ncol(y)` columns. Column \eqn{i} contains the estimated species-specific coefficient vector for species \eqn{i}.
 #'   \item \code{dispersion_parameters} Estimated vector of species-specific dispersion parameters (as appropriate).
 #'   \item \code{power_parameters} Estimated vector of species-specific power parameters (as appropriate).
 #'   \item \code{species_groupings} Estimated species allocations to archetypes.
@@ -373,13 +373,17 @@ SAGEE <- function(y,
     Xmat_alpha <- stats::model.matrix(alpha_formula_full, data = data)
     Xmat_alpha <- Xmat_alpha[, colnames(Xmat_alpha) != "(Intercept)", drop = FALSE]
     
-    p_shared <- ncol(Xmat_alpha)
+    p_shared <- ncol(Xmat_alpha) 
     p_specific <- ncol(Xmat_beta)
     if(p_shared < 1)
         stop("Xalpha_formula must define at least one non-intercept column.")
     if(p_specific < 1)
         stop("Xbeta_formula must define at least one species-specific column.")
 
+    if(nrow(Xmat_alpha) != nrow(y))
+        stop("Xmat_alpha and y must have the same number of rows.")
+    if(nrow(Xmat_beta) != nrow(y))
+        stop("Xmat_beta and y must have the same number of rows.")
     Xmat_initial <- cbind(Xmat_alpha, Xmat_beta)
     if(qr(Xmat_initial)$rank < ncol(Xmat_initial)) {
         stop("The combined alpha and beta design matrix is rank deficient. Please check for overlapping or linearly dependent terms.")
@@ -394,10 +398,6 @@ SAGEE <- function(y,
         rownames(y) <- paste0("site", 1:nrow(y))
     if(is.null(colnames(y)))
         colnames(y) <- paste0("species", 1:ncol(y))
-    if(nrow(Xmat_alpha) != nrow(y))
-        stop("Xmat_alpha and y must have the same number of rows.")
-    if(nrow(Xmat_beta) != nrow(y))
-        stop("Xmat_beta and y must have the same number of rows.")
     if(!(family$family %in% c("binomial", "poisson", "gaussian", "Gamma", "inverse.gaussian", "negative_binomial", "tweedie")))
         stop("Proposed family are not supported...sorry!")
 
@@ -407,9 +407,9 @@ SAGEE <- function(y,
         stop("num_archetypes must be a positive integer.")
         }
     num_archetypes <- as.integer(num_archetypes)
-    if(num_archetypes > num_species)
-        stop("num_archetypes must not exceed the number of columns in y.")
-
+    if(num_archetypes > 1 && num_archetypes >= num_species)
+        stop("num_archetypes must be smaller than the number of columns in y.")
+    
     # if(!is.numeric(weights) || length(weights) != num_species || any(!is.finite(weights)) || any(weights <= 0))
     #     stop("weights must be a numeric vector of length ncol(y) and contain only positive values.")
     # if(working_correlation_control$cor_type == "matern" && length(unique(weights)) > 1)
@@ -544,14 +544,14 @@ SAGEE <- function(y,
      if(!is.null(start_alpha)) {
          start_alpha <- as.matrix(start_alpha)
          if(nrow(start_alpha) != num_archetypes || ncol(start_alpha) != p_shared)
-             stop("start_alpha must be a matrix with num_archetypes rows and ncol(model.matrix(Xalpha_formula, data)) columns.")
+             stop("start_alpha must be a matrix with num_archetypes rows.")
          new_alpha <- start_alpha
          new_species_groupings <- apply(all_alpha, 1, function(x) which.min(colSums((t(new_alpha) - x)^2)))
         }
     if(!is.null(start_beta)) {
         start_beta <- as.matrix(start_beta)
         if(nrow(start_beta) != p_specific || ncol(start_beta) != num_species)
-            stop("start_beta must be a matrix with ncol(model.matrix(Xbeta_formula, data)) rows and ncol(y) columns.")
+            stop("start_beta must be a matrix with ncol(y) columns.")
         new_beta <- start_beta
         }
     rm(dostartfit, all_alpha, Xmat_initial, i)
