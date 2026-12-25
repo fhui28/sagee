@@ -345,8 +345,10 @@ SAGEE <- function(y,
     ##---------------------------------
     #' # Initial set up
     ##---------------------------------
-    weights = rep(1, ncol(y))
-
+    if(!is.matrix(y))
+        y <- as.matrix(y)
+    weights <- rep(1, ncol(y))
+    
     if(!is.null(num_cores)) {
         if(!is.numeric(num_cores) || length(num_cores) != 1 || num_cores < 1 || num_cores != as.integer(num_cores)) {
             stop("num_cores must be a positive integer.")
@@ -357,10 +359,20 @@ SAGEE <- function(y,
         on.exit(doParallel::stopImplicitCluster(), add = TRUE)
         }
 
-    Xmat_alpha <- stats::model.matrix(Xalpha_formula, data = data)
-    if("(Intercept)" %in% colnames(Xmat_alpha))
+    alpha_terms <- stats::terms(Xalpha_formula, data = data)
+    beta_terms  <- stats::terms(Xbeta_formula, data = data)
+    if(attr(alpha_terms, "intercept") == 1)
         stop("Xalpha_formula must not contain an intercept.")
+    if(!is.null(attr(alpha_terms, "offset")) || !is.null(attr(beta_terms, "offset")))
+        stop("offset() terms are not currently supported in Xalpha_formula or Xbeta_formula.")
+    
     Xmat_beta <- stats::model.matrix(Xbeta_formula, data = data)
+    alpha_formula_full <- Xalpha_formula # If there is a species-specific intercept, code factors relative to a baseline level
+    if(attr(beta_terms, "intercept") == 1)
+        alpha_formula_full <- stats::update(stats::formula(alpha_terms), ~ . + 1)
+    Xmat_alpha <- stats::model.matrix(alpha_formula_full, data = data)
+    Xmat_alpha <- Xmat_alpha[, colnames(Xmat_alpha) != "(Intercept)", drop = FALSE]
+    
     p_shared <- ncol(Xmat_alpha)
     p_specific <- ncol(Xmat_beta)
     if(p_shared < 1)
@@ -374,8 +386,6 @@ SAGEE <- function(y,
         }
     rm(Xmat_initial)
 
-    if(!is.matrix(y))
-        y <- as.matrix(y)
     if(!is.numeric(y))
         stop("y must be a numeric matrix.")
     if(any(!is.finite(y)))
@@ -682,6 +692,7 @@ SAGEE <- function(y,
                     range_hat <- unname(spatial_fit$MLESummary["aRange"])
 
                     new_working_cor_params <- c(range_hat, 1/(1+lambda_hat))
+                    names(new_working_cor_params) <- c("spatial_range", "spatial_proportion")
 
                     working_cor <- fields::stationary.cov(x1 = working_correlation_control$spatial_coords,
                                                           Covariance = "Matern",
@@ -1076,7 +1087,7 @@ SAGEE <- function(y,
                 Xbeta_formula = Xbeta_formula,
                 data = data,
                 family = family,
-                weights = weights,
+                # weights = weights,
                 working_correlation_control = working_correlation_control,
                 archetypal_coefficients = new_alpha,
                 species_coefficients = new_beta,
@@ -1130,6 +1141,7 @@ SAGEE <- function(y,
         get_variance <- family$variance(out$species_fitted_values, phi = matrix(out$dispersion_parameters, nrow = num_sites, ncol = num_species, byrow = TRUE))
     if(family$family[1] == "tweedie")
         get_variance <- family$variance(out$species_fitted_values, phi = matrix(out$dispersion_parameters, nrow = num_sites, ncol = num_species, byrow = TRUE), power = matrix(out$power_parameters, nrow = num_sites, ncol = num_species, byrow = TRUE))
+    get_variance <- pmax(get_variance, 1e-6)
 
     out$pearson_residuals <- out$residuals / sqrt(get_variance)
     rm(get_variance)
