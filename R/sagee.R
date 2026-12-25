@@ -52,6 +52,9 @@
 #'
 #' See Ito and Sugasawa (2022) for the original grouped GEE methodology on which the SAGEE algorithm is based. Additional methodological details are provided in the accompanying manuscript, currently in preparation.
 #'
+#' We recommend centering continuous covariates, particularly when supplying start_alpha, as species may otherwise be slow to move away from a poor initial grouping.
+#'
+#'
 #' @return An object of class `"sagee"` containing the following components (not necessarily in order):
 #' \itemize{
 #'   \item \code{call} The matched function call.
@@ -66,8 +69,8 @@
 #'   \item \code{pseudo_logLik} The Pearson residual pseudo-log-likelihood of the fitted SAGEE, evaluated at the estimated parameters and species groupings.
 #'   \item \code{working_correlation} If `working_correlation_control$common = TRUE`, then a single estimated working correlation matrix with `nrow(y)` rows and columns. If `working_correlation_control$common = FALSE`, then a list of length `num_archetypes`, where each element is an estimated working correlation matrix with `nrow(y)` rows and columns.
 #'   \item \code{working_correlation_params} The estimated parameters defining the working correlation structure in the case where `cor_type = "matern"` or `cor_type = "NNGP"`. If `working_correlation_control$common = TRUE`, then it is a vector where the first element is the estimated spatial range parameter, and the second element is the estimated proportion of the marginal variance due to spatial correlation. A value closer to one indicates a stronger spatial correlation, while the limiting case of zero corresponds to a pure nugget effect. If `working_correlation_control$common = FALSE`, then it is a list of length `num_archetypes`, where each element is a 2-vector as described.
-#'   \item \code{se_species_coefficients} A matrix with `ncol(model.matrix(Xbeta_formula, data))` rows and `ncol(y)` columns, containing the model-based standard errors of the species-specific coefficients.
-#'   \item \code{se_archetypal_coefficients} An array with dimensions `num_archetypes` by `ncol(model.matrix(Xalpha_formula, data))` by 3. The third dimension corresponds to the type of standard error, with the package currently offering model-based, sandwich, and sandwich-adjusted (MacKinnon, 1985) standard errors of the archetypal coefficients.
+#'   \item \code{se_species_coefficients} A matrix with `ncol(y)` columns, containing the model-based standard errors of the species-specific coefficients.
+#'   \item \code{se_archetypal_coefficients} An array with where the first dimension is `num_archetypes` and the third dimension is 3. The third dimension corresponds to the type of standard error, with the package currently offering model-based, sandwich, and sandwich-adjusted (MacKinnon, 1985) standard errors of the archetypal coefficients.
 #'   \item \code{vcov_by_archetype} A list with `num_archetypes` elements, where each element contains covariance matrices associated with the standard errors for the archetypal and species-specific coefficients for species assigned to that archetype.
 #'   \item \code{archetype_linear_predictor} A matrix with `nrow(y)` rows and `num_archetypes` columns, where column \eqn{g} contains the estimated linear predictor of archetype \eqn{g} i.e., \eqn{X_{\alpha}\widehat{\alpha}_g}.
 #'   \item \code{species_linear_predictor} A matrix with the same dimensions as `y`, where column \eqn{i} contains the full linear predictor for species \eqn{i} i.e., \eqn{X_{\alpha}\widehat{\alpha}_{g_i} + X_{\beta}\widehat{\beta}_i}.
@@ -544,14 +547,14 @@ SAGEE <- function(y,
      if(!is.null(start_alpha)) {
          start_alpha <- as.matrix(start_alpha)
          if(nrow(start_alpha) != num_archetypes || ncol(start_alpha) != p_shared)
-             stop("start_alpha must be a matrix with num_archetypes rows.")
+             stop("start_alpha must be a ", num_archetypes, " x ", p_shared, " matrix (archetypes by columns of the Xalpha design matrix).")
          new_alpha <- start_alpha
          new_species_groupings <- apply(all_alpha, 1, function(x) which.min(colSums((t(new_alpha) - x)^2)))
         }
     if(!is.null(start_beta)) {
         start_beta <- as.matrix(start_beta)
         if(nrow(start_beta) != p_specific || ncol(start_beta) != num_species)
-            stop("start_beta must be a matrix with ncol(y) columns.")
+            stop("start_beta must be a ", p_specific, " x ", num_species, " matrix (columns of the Xbeta design matrix by species).")
         new_beta <- start_beta
         }
     rm(dostartfit, all_alpha, Xmat_initial, i)
