@@ -592,6 +592,29 @@ SAGEE <- function(y,
             return(working_cor[[archetype]])
         }
 
+    
+    .compute_working_chol <- function(working_cor) {
+        if(working_correlation_control$cor_type == "independence")
+            return(NULL)
+        if(working_correlation_control$common)
+            return(chol(working_cor))
+        if(is.null(num_cores))
+            return(lapply(working_cor, chol))
+        return(foreach(R = working_cor) %dopar% chol(R))
+        }
+    
+    .whitened_ss <- function(x, archetype) { #' Quadratic form plus log-determinant contribution, for each column of x
+        if(is.null(working_chol))
+            return(colSums(x^2))
+        cw_chol <- .get_working_cor(working_cor = working_chol, archetype = archetype, common = working_correlation_control$common)
+        return(colSums(backsolve(cw_chol, x, transpose = TRUE)^2) + 2 * sum(log(diag(cw_chol))))
+        }    
+    
+    working_chol <- .compute_working_chol(working_cor)
+    correlation_is_fixed <- working_correlation_control$cor_type %in% c("independence", "supplied")
+    previous_species_groupings <- NULL
+    
+    
     ##---------------------------------
     #' Go go algorithm!
     ##---------------------------------
@@ -901,6 +924,9 @@ SAGEE <- function(y,
         ##---------------------------------
         #' ## Update grouping assignment -- using max of pseudo-likelihood of the Pearson residuals, and moves species only if it exceeds a threshold. This goes beyond the standard quadratic form of Ito and Sugasawa (2022) as it also accounts for differences in the marginal variance of each species.
         ##---------------------------------
+        if(!correlation_is_fixed)
+            working_chol <- .compute_working_chol(working_cor)
+        
         update_group_assignment_fn <- function(j) {
             updated_fitted_values <- family$linkinv(as.vector(Xmat_alpha %*% new_alpha[j,]) + Xmat_beta %*% new_beta)
             res <- y - updated_fitted_values
@@ -913,12 +939,13 @@ SAGEE <- function(y,
             marginal_variance <- pmax(marginal_variance, 1e-6) ## protect against variances too close to zero
             pearsonres <- res / sqrt(marginal_variance)
 
-            cw_working_cor <- .get_working_cor(working_cor = working_cor,
-                                               archetype = j,
-                                               common = working_correlation_control$common)
-            Rchol <- t(chol(cw_working_cor))
-            whitened_pearsonres <- forwardsolve(Rchol, pearsonres)
-            out <- colSums(whitened_pearsonres^2) + colSums(log(marginal_variance)) + 2 * sum(log(diag(Rchol)))
+            out <- .whitened_ss(pearsonres, archetype = j) + colSums(log(marginal_variance))
+            # cw_working_cor <- .get_working_cor(working_cor = working_cor,
+            #                                    archetype = j,
+            #                                    common = working_correlation_control$common)
+            # Rchol <- t(chol(cw_working_cor))
+            # whitened_pearsonres <- forwardsolve(Rchol, pearsonres)
+            # out <- colSums(whitened_pearsonres^2) + colSums(log(marginal_variance)) + 2 * sum(log(diag(Rchol)))
             return(out)
             }
 
