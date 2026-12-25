@@ -112,7 +112,6 @@ fit_binary_ind <- SAGEE(y = simdat$Y[train_sites, ],
                         num_archetypes = num_archetypes,
                         family = binomial(),
                         working_correlation_control = list(cor_type = "independence"),
-                        num_cores = 2,
                         control = list(trace = TRUE))
 
 fit_binary <- SAGEE(y = simdat$Y[train_sites, ],
@@ -126,7 +125,6 @@ fit_binary <- SAGEE(y = simdat$Y[train_sites, ],
                                                        common = FALSE,
                                                        matern_smoothness = 1.5,
                                                        num_neighbors = 30),
-                    num_cores = 2,
                     control = list(trace = TRUE))
 
 
@@ -205,7 +203,6 @@ fit_pois_ind <- SAGEE(y = simdat$Y[train_sites, ],
                     num_archetypes = num_archetypes,
                     family = poisson(),
                     working_correlation_control = list(cor_type = "independence"),
-                    num_cores = 2,
                     control = list(trace = TRUE))
                         
 fit_pois <- SAGEE(y = simdat$Y[train_sites, ],
@@ -219,7 +216,6 @@ fit_pois <- SAGEE(y = simdat$Y[train_sites, ],
                                                    common = TRUE,
                                                    matern_smoothness = 1.5,
                                                    num_neighbors = 30),
-                num_cores = 2,
                 control = list(trace = TRUE))
 
 

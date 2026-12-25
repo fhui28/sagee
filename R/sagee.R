@@ -166,7 +166,6 @@
 #'                         num_archetypes = num_archetypes,
 #'                         family = binomial(),
 #'                         working_correlation_control = list(cor_type = "independence"),
-#'                         num_cores = 2,
 #'                         control = list(trace = TRUE))
 #'
 #' fit_binary <- SAGEE(y = simdat$Y,
@@ -180,7 +179,6 @@
 #'                                                        common = FALSE,
 #'                                                        matern_smoothness = 0.5,
 #'                                                        num_neighbors = 30),
-#'                     num_cores = 2,
 #'                     control = list(trace = TRUE))
 #'
 #'
@@ -256,7 +254,6 @@
 #'                     num_archetypes = num_archetypes,
 #'                     family = nb2(),
 #'                     working_correlation_control = list(cor_type = "independence"),
-#'                     num_cores = 2,
 #'                     control = list(trace = TRUE))
 #'                         
 #' fit_nb <- SAGEE(y = simdat$Y,
@@ -270,7 +267,6 @@
 #'                                                    common = TRUE,
 #'                                                    matern_smoothness = 1.5,
 #'                                                    num_neighbors = 30),
-#'                 num_cores = 2,
 #'                 control = list(trace = TRUE))
 #'
 #' ## Classification performance. Archetype labels are only identified up to a permutation,
