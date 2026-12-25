@@ -16,7 +16,7 @@
 \item{...}{Not used.}
 }
 \value{
-A numeric model matrix. When \code{which = "alpha"}, the number of columns correspond to the columns of \code{object$archetypal_coefficients}, and \code{which = "beta"} then the number of columns correspond to the rows of \code{object$species_coefficients}.
+A numeric model matrix. When \code{which = "alpha"}, its columns correspond to the columns of \code{object$archetypal_coefficients}. When \code{which = "beta"}, its columns correspond to the rows of \code{object$species_coefficients}.
 }
 \description{
 \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#stable}{\figure{lifecycle-stable.svg}{options: alt='[Stable]'}}}{\strong{[Stable]}}

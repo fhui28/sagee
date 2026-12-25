@@ -13,7 +13,7 @@
 #' @details
 #' When `newdata` is supplied, the model matrix is constructed in the same way as for the fitted model, in the style of [stats::predict.lm()]. Any response on the left-hand side of `Xbeta_formula` is ignored.
 #'
-#' @return A numeric model matrix. When `which = "alpha"`, the number of columns correspond to the columns of `object$archetypal_coefficients`, and `which = "beta"` then the number of columns correspond to the rows of `object$species_coefficients`.
+#' @return A numeric model matrix. When `which = "alpha"`, its columns correspond to the columns of `object$archetypal_coefficients`. When `which = "beta"`, its columns correspond to the rows of `object$species_coefficients`.
 #'
 #' @seealso
 #' [SAGEE()]
@@ -34,10 +34,31 @@ model.matrix.sagee <- function(object,
         stop("object must be of class 'sagee'.")
     which <- match.arg(which, choices = c("alpha", "beta"))
 
-    form_formula <- if(which == "alpha") object$Xalpha_formula else object$Xbeta_formula
+    .sagee_design_formula <- function(Xalpha_formula, 
+                                      Xbeta_formula, 
+                                      data, 
+                                      which) {
+        if(which == "beta")
+            return(Xbeta_formula)
+    
+        beta_terms <- stats::terms(Xbeta_formula, data = data)
+        if(attr(beta_terms, "intercept") == 0)
+            return(Xalpha_formula)
+        
+        ## With a species-specific intercept, code factors relative to a baseline level.
+        ## The "(Intercept)" column must be dropped after building the model matrix.
+        alpha_terms <- stats::terms(Xalpha_formula, data = data)
+        stats::update(stats::formula(alpha_terms), ~ . + 1)
+        }    
+    
+    form_formula <- .sagee_design_formula(Xalpha_formula = object$Xalpha_formula,
+                                          Xbeta_formula = object$Xbeta_formula,
+                                          data = object$data,
+                                          which = which)    
+    
     expected_names <- if(which == "alpha") colnames(object$archetypal_coefficients) else rownames(object$species_coefficients)
 
-    #' Model frame from the original data
+#' Model frame from the original data
     getterms <- stats::delete.response(stats::terms(form_formula, data = object$data))
     modframe_orig <- stats::model.frame(getterms, data = object$data)
     getterms_orig <- attr(modframe_orig, "terms")
@@ -56,5 +77,11 @@ model.matrix.sagee <- function(object,
                                  contrasts.arg = attr(X_orig, "contrasts"))
         }
 
+    
+    if(which == "alpha")
+        X <- X[, colnames(X) != "(Intercept)", drop = FALSE]
+    if(!identical(colnames(X), expected_names))
+        stop("The constructed model matrix does not match the fitted coefficients. This can happen if options(\"contrasts\") has changed since the model was fitted.")
+    
     return(X)
     }
