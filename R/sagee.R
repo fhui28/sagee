@@ -178,7 +178,7 @@
 #'                     working_correlation_control = list(cor_type = "NNGP",
 #'                                                        spatial_coords = sp_coords,
 #'                                                        common = FALSE,
-#'                                                        matern_smoothness = 1.5,
+#'                                                        matern_smoothness = 0.5,
 #'                                                        num_neighbors = 30),
 #'                     num_cores = 2,
 #'                     control = list(trace = TRUE))
@@ -898,7 +898,8 @@ SAGEE <- function(y,
                                                             locs = working_correlation_control$spatial_coords) # The estimated marginal variance is ignored since we want a working correlation matrix, not a covariance matrix
                     rm(update_nngpfit)
 
-                    return(list(new_working_cor_params = cw_working_cor_params, working_cor = cw_working_cor))
+                    return(list(new_working_cor_params = cw_working_cor_params, 
+                                working_cor = cw_working_cor))
                     }
 
                 if(is.null(num_cores))
@@ -911,8 +912,7 @@ SAGEE <- function(y,
                                                           ".nngp_fit_fn",
                                                           ".working_cor_from_par",
                                                           "num_sites",
-                                                          "working_correlation_control"),
-                                              .errorhandling = "stop") %dopar% update_correlation_fn(j)
+                                                          "working_correlation_control")) %dopar% update_correlation_fn(j)
 
                 for(j in 1:num_archetypes) {
                     if(is.null(update_results[[j]]))

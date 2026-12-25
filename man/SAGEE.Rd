@@ -181,7 +181,7 @@ fit_binary <- SAGEE(y = simdat$Y,
                     working_correlation_control = list(cor_type = "NNGP",
                                                        spatial_coords = sp_coords,
                                                        common = FALSE,
-                                                       matern_smoothness = 1.5,
+                                                       matern_smoothness = 0.5,
                                                        num_neighbors = 30),
                     num_cores = 2,
                     control = list(trace = TRUE))
