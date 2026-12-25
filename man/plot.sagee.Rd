@@ -40,7 +40,7 @@
 
 \item{ask}{If \code{TRUE}, the user is prompted before each new plot.}
 
-\item{...}{Additional graphical arguments passed to \code{\link[graphics:plot.default]{graphics::plot()}}.}
+\item{...}{Additional graphical arguments passed to \code{\link[graphics:plot]{graphics::plot()}}.}
 }
 \value{
 The object \code{x}, invisibly.
