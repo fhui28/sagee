@@ -196,7 +196,7 @@ summary(colMeans(simdat$Y > 0)) # Proportion of non-zero counts per species
 
 
 ## Fit SAGEE assuming an independence working correlation, and then with an
-## archetype-specific NNGP working correlation. 
+## archetype-common NNGP working correlation. 
 ## Note also in the latter, the spatial smoothness is misspecified for fun! 
 fit_pois_ind <- SAGEE(y = simdat$Y[train_sites, ],
                     Xalpha_formula = ~ . - 1,
@@ -253,6 +253,7 @@ c(standard_ind = -mean(dpois(y_test, lambda = pred_pois_ind$standard, log = TRUE
 summary(as.vector(pred_pois$standard_upper - pred_pois$standard_lower))
 summary(as.vector(pred_pois$adjusted_upper - pred_pois$adjusted_lower))
 }
+
 
 }
 \references{

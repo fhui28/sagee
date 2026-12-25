@@ -189,7 +189,7 @@
 #'
 #'
 #' ## Fit SAGEE assuming an independence working correlation, and then with an
-#' ## archetype-specific NNGP working correlation. 
+#' ## archetype-common NNGP working correlation. 
 #' ## Note also in the latter, the spatial smoothness is misspecified for fun! 
 #' fit_pois_ind <- SAGEE(y = simdat$Y[train_sites, ],
 #'                     Xalpha_formula = ~ . - 1,
@@ -247,6 +247,9 @@
 #' summary(as.vector(pred_pois$adjusted_upper - pred_pois$adjusted_lower))
 #' }
 #' 
+#' 
+#' @importFrom fields stationary.cov
+#' @importFrom stats predict qnorm vcov
 #' @export
 #' @md
 predict.sagee <- function(object,
@@ -357,6 +360,9 @@ predict.sagee <- function(object,
 
             intervals_standard_lower[,i] <- object$family$linkinv(eta_new[,i] + get_alpha[1] * se)
             intervals_standard_upper[,i] <- object$family$linkinv(eta_new[,i] + get_alpha[2] * se)
+            lims <- cbind(intervals_standard_lower[, i], intervals_standard_upper[, i]) #' Needed to cover cases like the inverse link
+            intervals_standard_lower[, i] <- pmin(lims[, 1], lims[, 2])
+            intervals_standard_upper[, i] <- pmax(lims[, 1], lims[, 2])
             }
         rm(se)
         }
