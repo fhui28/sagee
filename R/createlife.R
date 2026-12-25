@@ -24,7 +24,7 @@
 #' @param species_coefficients A matrix of species-specific coefficients, with the number of rows induced by `Xbeta_formula` in `data` and `num_species` columns. Column \eqn{i} contains the estimated species-specific coefficient vector for species \eqn{i}.
 #' @param dispersion_parameters A vector of species-specific dispersion parameters, required for families with a dispersion parameter (e.g., Gaussian, Gamma, inverse Gaussian, negative binomial).
 #' @param power_parameters A vector of species-specific power parameters, required for the Tweedie family.
-#' @param common_correlation A logical indicating whether the spatial correlation is common to all species. When set to `TRUE`, the same marginal correlation structure is assumed for all species, in which case `marginal_correlation` must be a single square matrix with dimensions equal to the number of sites. When set to `FALSE`, a separate marginal correlation structure is estimated for each archetype, in which case `marginal_correlation` must be a list of square matrices, one for each archetype.
+#' @param common_correlation A logical indicating whether the spatial correlation is common to all species. When set to `TRUE`, the same marginal correlation structure is assumed for all species, in which case `marginal_correlation` must be a single square matrix with dimensions equal to the number of sites. When set to `FALSE`, a separate marginal correlation structure is used for each archetype, in which case `marginal_correlation` must be a list of square matrices, one for each archetype.
 #' @param marginal_correlation Either a single marginal correlation matrix with `nrow(y)` rows and columns, or a list of length `num_archetypes` where each element is a marginal correlation matrix with `nrow(y)` rows and columns; see the `common_correlation` argument for details.
 #' @param seed An optional integer seed for reproducibility.
 #' @param control A list of control parameters for the simulation process. Currently supported parameters include
@@ -62,7 +62,7 @@
 #' @importFrom bindata rmvbin
 #' @importFrom mvtnorm rmvnorm
 #' @importFrom statmod qinvgauss
-#' @importFrom stats qnbinom rnorm qgamma qpois
+#' @importFrom stats qnbinom rnorm pnorm qgamma qpois 
 #' @importFrom tweedie qtweedie
 #' @importFrom utils modifyList
 #'
@@ -86,6 +86,15 @@ create_sageelife <- function(Xalpha_formula,
     ##---------------------------------
     #' # Checks and balances
     ##---------------------------------
+    if(!is.matrix(archetypal_coefficients) || !is.matrix(species_coefficients))
+        stop("archetypal_coefficients and species_coefficients must both be matrices.")    
+    
+    num_sites <- nrow(data)
+    num_species <- ncol(species_coefficients)
+    num_archetypes <- nrow(archetypal_coefficients)
+    if(num_archetypes > num_species)
+        stop("num_archetypes must not exceed the number of species, i.e., ncol(species_coefficients).")
+    
     alpha_terms <- stats::terms(Xalpha_formula, data = data)
     beta_terms  <- stats::terms(Xbeta_formula, data = data)
     if(attr(alpha_terms, "intercept") == 1)
@@ -99,6 +108,8 @@ create_sageelife <- function(Xalpha_formula,
         alpha_formula_full <- stats::update(stats::formula(alpha_terms), ~ . + 1)
     Xmat_alpha <- stats::model.matrix(alpha_formula_full, data = data)
     Xmat_alpha <- Xmat_alpha[, colnames(Xmat_alpha) != "(Intercept)", drop = FALSE]
+    if(nrow(Xmat_alpha) != num_sites || nrow(Xmat_beta) != num_sites)
+        stop("The model matrices do not have the same number of rows as data. Please check for missing covariate values.")
     
     p_shared <- ncol(Xmat_alpha)
     p_specific <- ncol(Xmat_beta)
@@ -107,14 +118,8 @@ create_sageelife <- function(Xalpha_formula,
     if(p_specific < 1)
         stop("Xbeta_formula must define at least one species-specific column.")
 
-    num_sites <- nrow(data)
-    num_species <- ncol(species_coefficients)
-    num_archetypes <- nrow(archetypal_coefficients)
-    if(num_archetypes > num_species)
-        stop("num_archetypes must not exceed the number of species, i.e., nrow(species_coefficients).")
-
     if(!(family$family %in% c("binomial", "poisson", "gaussian", "Gamma", "inverse.gaussian", "negative_binomial", "tweedie")))
-        stop("Proposed family are supported...sorry!")
+        stop("Proposed family are not supported...sorry!")
     if(family$family[1] %in% c("Gamma", "inverse.gaussian", "tweedie") & family$link[1] != "log")
         stop("Proposed family currently only supports a log link function.")
 
@@ -133,7 +138,7 @@ create_sageelife <- function(Xalpha_formula,
         stop("species_coefficients must have the number of rows equal to the number of species-specific covariates, i.e., ncol(Xbeta_formula).")
     if(!is.null(dispersion_parameters)) {
         if(length(dispersion_parameters) != num_species)
-            stop("dispersion_parameters must have length equal to the number of species, i.e., nrow(species_coefficients).")
+            stop("dispersion_parameters must have length equal to the number of species, i.e., ncol(species_coefficients).")
         }
     if(is.null(dispersion_parameters))
         dispersion_parameters <- rep(1, num_species)
@@ -165,7 +170,7 @@ create_sageelife <- function(Xalpha_formula,
     if(!is.null(species_groupings)) {
         message("Using provided species_groupings...")
         if(length(species_groupings) != num_species)
-            stop("species_groupings must have length equal to the number of species, i.e., nrow(species_coefficients).")
+            stop("species_groupings must have length equal to the number of species, i.e., ncol(species_coefficients).")
         if(any(!species_groupings %in% 1:num_archetypes) || any(species_groupings != as.integer(species_groupings)))
             stop("species_groupings must contain integers between 1 and num_archetypes, i.e., nrow(archetypal_coefficients).")
         }

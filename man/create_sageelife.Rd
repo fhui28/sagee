@@ -42,7 +42,7 @@ create_sageelife(
 
 \item{power_parameters}{A vector of species-specific power parameters, required for the Tweedie family.}
 
-\item{common_correlation}{A logical indicating whether the spatial correlation is common to all species. When set to \code{TRUE}, the same marginal correlation structure is assumed for all species, in which case \code{marginal_correlation} must be a single square matrix with dimensions equal to the number of sites. When set to \code{FALSE}, a separate marginal correlation structure is estimated for each archetype, in which case \code{marginal_correlation} must be a list of square matrices, one for each archetype.}
+\item{common_correlation}{A logical indicating whether the spatial correlation is common to all species. When set to \code{TRUE}, the same marginal correlation structure is assumed for all species, in which case \code{marginal_correlation} must be a single square matrix with dimensions equal to the number of sites. When set to \code{FALSE}, a separate marginal correlation structure is used for each archetype, in which case \code{marginal_correlation} must be a list of square matrices, one for each archetype.}
 
 \item{marginal_correlation}{Either a single marginal correlation matrix with \code{nrow(y)} rows and columns, or a list of length \code{num_archetypes} where each element is a marginal correlation matrix with \code{nrow(y)} rows and columns; see the \code{common_correlation} argument for details.}
 
