@@ -631,6 +631,10 @@ SAGEE <- function(y,
         update_beta_dispersion_fn <- function(j) {
             Ind <- (1:num_species)[cw_species_groupings == j]
             if(length(Ind) >= 1) {
+                #' Skip the refit if the correlation is fixed and membership is unchanged.
+                if(correlation_is_fixed && !is.null(previous_species_groupings) && identical(Ind, (1:num_species)[previous_species_groupings == j]))
+                    return(NULL)
+                
                 update_fit <- GEEfn(y = y[, Ind, drop = FALSE],
                                     Xmat_alpha = Xmat_alpha,
                                     Xmat_beta = Xmat_beta,
@@ -671,9 +675,9 @@ SAGEE <- function(y,
 
         for(j in 1:num_archetypes) {
             Ind <- (1:num_species)[cw_species_groupings == j]
-            if(length(Ind) < 1)
+            if(is.null(update_results[[j]]))
                 next;
-
+            
             new_alpha[j, ] <- update_results[[j]]$alpha
             new_beta[, Ind] <- update_results[[j]]$beta
             new_disp_param[Ind] <- update_results[[j]]$disp_param
@@ -681,6 +685,7 @@ SAGEE <- function(y,
             rm(Ind)
             }
         new_theta <- c(as.vector(new_alpha), as.vector(new_beta))
+        previous_species_groupings <- cw_species_groupings
         rm(update_results, update_beta_dispersion_fn)
 
         ##---------------------------------
@@ -825,8 +830,7 @@ SAGEE <- function(y,
                 nngp_param_start <- log(starting_params)
                 opt <- stats::nlminb(start = nngp_param_start,
                               objective = function(x) negloglik(x)$nll,
-                              control = list(iter.max = 100, trace = 0, 
-                                             rel.tol = 1e-6))
+                              control = list(iter.max = 100, trace = 0, rel.tol = 1e-6))
 
                 return(opt)
             }
