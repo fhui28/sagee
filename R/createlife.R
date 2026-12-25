@@ -20,8 +20,8 @@
 #' @param family A `family` object describing the assumed link function and marginal mean-variance relationship. Currently supported families include those available in [stats::family()], along with the negative binomial distribution with a log link function courtesy of the custom [nb2()] function.
 #' @param species_groupings An optional vector of integers specifying the archetype assignment for each species. If not provided, species are assigned based on the `mixing_probabilities` argument.
 #' @param mixing_probabilities A vector of probabilities specifying the probability of each species being assigned to each archetype. This must be provided if `species_groupings` is not provided.
-#' @param archetypal_coefficients A matrix of archetypal coefficients, with `num_archetypes` rows and `ncol(model.matrix(Xalpha_formula, data))` columns. Row \eqn{g} contains the estimated coefficient vector for archetype \eqn{g}.
-#' @param species_coefficients A matrix of species-specific coefficients, with `ncol(model.matrix(Xbeta_formula, data))` rows and `num_species` columns. Column \eqn{i} contains the estimated species-specific coefficient vector for species \eqn{i}.
+#' @param archetypal_coefficients A matrix of archetypal coefficients, with `num_archetypes` rows and the number of columns induced by `Xalpha_formula` in `data`. Row \eqn{g} contains the estimated coefficient vector for archetype \eqn{g}.
+#' @param species_coefficients A matrix of species-specific coefficients, with the number of rows induced by `Xbeta_formula` in `data` and `num_species` columns. Column \eqn{i} contains the estimated species-specific coefficient vector for species \eqn{i}.
 #' @param dispersion_parameters A vector of species-specific dispersion parameters, required for families with a dispersion parameter (e.g., Gaussian, Gamma, inverse Gaussian, negative binomial).
 #' @param power_parameters A vector of species-specific power parameters, required for the Tweedie family.
 #' @param common_correlation A logical indicating whether the spatial correlation is common to all species. When set to `TRUE`, the same marginal correlation structure is assumed for all species, in which case `marginal_correlation` must be a single square matrix with dimensions equal to the number of sites. When set to `FALSE`, a separate marginal correlation structure is estimated for each archetype, in which case `marginal_correlation` must be a list of square matrices, one for each archetype.
@@ -86,10 +86,20 @@ create_sageelife <- function(Xalpha_formula,
     ##---------------------------------
     #' # Checks and balances
     ##---------------------------------
-    Xmat_alpha <- stats::model.matrix(Xalpha_formula, data = data)
-    if("(Intercept)" %in% colnames(Xmat_alpha))
+    alpha_terms <- stats::terms(Xalpha_formula, data = data)
+    beta_terms  <- stats::terms(Xbeta_formula, data = data)
+    if(attr(alpha_terms, "intercept") == 1)
         stop("Xalpha_formula must not contain an intercept.")
+    if(!is.null(attr(alpha_terms, "offset")) || !is.null(attr(beta_terms, "offset")))
+        stop("offset() terms are not currently supported in Xalpha_formula or Xbeta_formula.")
+    
     Xmat_beta <- stats::model.matrix(Xbeta_formula, data = data)
+    alpha_formula_full <- Xalpha_formula # If there is a species-specific intercept, code factors relative to a baseline level
+    if(attr(beta_terms, "intercept") == 1)
+        alpha_formula_full <- stats::update(stats::formula(alpha_terms), ~ . + 1)
+    Xmat_alpha <- stats::model.matrix(alpha_formula_full, data = data)
+    Xmat_alpha <- Xmat_alpha[, colnames(Xmat_alpha) != "(Intercept)", drop = FALSE]
+    
     p_shared <- ncol(Xmat_alpha)
     p_specific <- ncol(Xmat_beta)
     if(p_shared < 1)

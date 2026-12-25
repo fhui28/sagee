@@ -34,9 +34,9 @@ create_sageelife(
 
 \item{mixing_probabilities}{A vector of probabilities specifying the probability of each species being assigned to each archetype. This must be provided if \code{species_groupings} is not provided.}
 
-\item{archetypal_coefficients}{A matrix of archetypal coefficients, with \code{num_archetypes} rows and \code{ncol(model.matrix(Xalpha_formula, data))} columns. Row \eqn{g} contains the estimated coefficient vector for archetype \eqn{g}.}
+\item{archetypal_coefficients}{A matrix of archetypal coefficients, with \code{num_archetypes} rows and the number of columns induced by \code{Xalpha_formula} in \code{data}. Row \eqn{g} contains the estimated coefficient vector for archetype \eqn{g}.}
 
-\item{species_coefficients}{A matrix of species-specific coefficients, with \code{ncol(model.matrix(Xbeta_formula, data))} rows and \code{num_species} columns. Column \eqn{i} contains the estimated species-specific coefficient vector for species \eqn{i}.}
+\item{species_coefficients}{A matrix of species-specific coefficients, with the number of rows induced by \code{Xbeta_formula} in \code{data} and \code{num_species} columns. Column \eqn{i} contains the estimated species-specific coefficient vector for species \eqn{i}.}
 
 \item{dispersion_parameters}{A vector of species-specific dispersion parameters, required for families with a dispersion parameter (e.g., Gaussian, Gamma, inverse Gaussian, negative binomial).}
 
