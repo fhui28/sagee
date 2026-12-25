@@ -519,25 +519,48 @@ SAGEE <- function(y,
     new_beta <- matrix(NA, p_specific, num_species)
     new_disp_param <- rep(1, num_species)
     new_power_param <- rep(1.6, num_species)
-    for(i in 1:num_species) {
-        if(!(family$family[1] %in% c("negative_binomial", "tweedie")))
-            dostartfit <- stats::glm(y[,i] ~ Xmat_initial - 1, family = family)
+    .start_fit_fn <- function(i) {
+        disp_param <- 1
+        power_param <- 1.6
+        
+        if(!(family$family[1] %in% c("negative_binomial", "tweedie"))) {
+            dostartfit <- stats::glm.fit(x = Xmat_initial, y = y[,i], family = family, intercept = FALSE)
+            if(family$family[1] %in% c("gaussian", "Gamma", "inverse.gaussian")) {
+                use_obs <- dostartfit$weights > 0
+                disp_param <- summary(dostartfit)$dispersion
+                }
+            }
         if(family$family[1] == "negative_binomial") {
             dostartfit <- mgcv::gam(y[,i] ~ Xmat_initial - 1, family = mgcv::nb())
-            new_disp_param[i] <- 1/dostartfit$family$getTheta(trans = TRUE)
+            disp_param <- 1/dostartfit$family$getTheta(trans = TRUE)
             }
         if(family$family[1] == "tweedie") {
             dostartfit <- mgcv::gam(y[,i] ~ Xmat_initial - 1, family = mgcv::tw())
-            new_disp_param[i] <- dostartfit$sig2
-            new_power_param[i] <- dostartfit$family$getTheta(trans = TRUE)
+            disp_param <- dostartfit$sig2
+            power_param <- dostartfit$family$getTheta(trans = TRUE)
             }
-        all_alpha[i,] <- coef(dostartfit)[1:p_shared]
-        new_beta[,i] <- coef(dostartfit)[p_shared + 1:p_specific]
-
-        if(family$family[1] %in% c("gaussian", "Gamma", "inverse.gaussian")) {
-            new_disp_param[i] <- summary(dostartfit)$dispersion
-            }
+        return(list(coefficients = unname(dostartfit$coefficients), 
+                    disp_param = disp_param, 
+                    power_param = power_param))
         }
+    
+    if(is.null(num_cores))
+        start_results <- lapply(1:num_species, .start_fit_fn)
+    if(!is.null(num_cores))
+        start_results <- foreach(i = 1:num_species,
+                                 .export = c("y",
+                                             "Xmat_initial",
+                                             "family"),
+                                 .errorhandling = "stop") %dopar% .start_fit_fn(i)
+    
+    for(i in 1:num_species) {
+        all_alpha[i,] <- start_results[[i]]$coefficients[1:p_shared]
+        new_beta[,i] <- start_results[[i]]$coefficients[p_shared + 1:p_specific]
+        new_disp_param[i] <- start_results[[i]]$disp_param
+        new_power_param[i] <- start_results[[i]]$power_param
+        }
+    all_alpha[i,] <- coef(dostartfit)[1:p_shared]
+    new_beta[,i] <- coef(dostartfit)[p_shared + 1:p_specific]
 
     if(is.null(start_alpha)) {
         start_fit <- stats::kmeans(all_alpha, centers = num_archetypes, nstart = 50)
@@ -779,7 +802,8 @@ SAGEE <- function(y,
                 nngp_param_start <- log(starting_params)
                 opt <- stats::nlminb(start = nngp_param_start,
                               objective = function(x) negloglik(x)$nll,
-                              control = list(iter.max = 100, trace = 0))
+                              control = list(iter.max = 100, trace = 0, 
+                                             rel.tol = 1e-6))
 
                 return(opt)
             }
