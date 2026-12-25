@@ -248,7 +248,7 @@ summary(colMeans(simdat$Y > 0)) # Proportion of non-zero counts per species
 
 
 ## Fit SAGEE assuming an independence working correlation, and then with an
-## archetype-specific NNGP working correlation. 
+## archetype-common NNGP working correlation. 
 ## Note also in the latter, the spatial smoothness is misspecified for fun! 
 fit_nb_ind <- SAGEE(y = simdat$Y,
                     Xalpha_formula = ~ . - 1,
