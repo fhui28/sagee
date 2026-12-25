@@ -11,15 +11,16 @@ Description: Fits a species archetype generalized estimating equation (SAGEE) mo
 License: GPL (>= 3)
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
+Depends: 
+    mgcv,
+    fields
 Imports: 
     bindata,
     doParallel,
-    fields,
     foreach,
     GpGp,
     lifecycle,
     Matrix,
-    mgcv,
     statmod,
     tweedie,
     mvtnorm
