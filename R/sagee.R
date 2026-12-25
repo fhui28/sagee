@@ -527,7 +527,7 @@ SAGEE <- function(y,
             dostartfit <- stats::glm.fit(x = Xmat_initial, y = y[,i], family = family, intercept = FALSE)
             if(family$family[1] %in% c("gaussian", "Gamma", "inverse.gaussian")) {
                 use_obs <- dostartfit$weights > 0
-                disp_param <- summary(dostartfit)$dispersion
+                disp_param <- sum((dostartfit$weights * dostartfit$residuals^2)[use_obs]) / dostartfit$df.residual
                 }
             }
         if(family$family[1] == "negative_binomial") {
@@ -551,7 +551,8 @@ SAGEE <- function(y,
                                  .export = c("y",
                                              "Xmat_initial",
                                              "family"),
-                                 .errorhandling = "stop") %dopar% .start_fit_fn(i)
+                                 .errorhandling = "stop",
+                                 .packages = c("mgcv")) %dopar% .start_fit_fn(i)
     
     for(i in 1:num_species) {
         all_alpha[i,] <- start_results[[i]]$coefficients[1:p_shared]
@@ -559,8 +560,6 @@ SAGEE <- function(y,
         new_disp_param[i] <- start_results[[i]]$disp_param
         new_power_param[i] <- start_results[[i]]$power_param
         }
-    all_alpha[i,] <- coef(dostartfit)[1:p_shared]
-    new_beta[,i] <- coef(dostartfit)[p_shared + 1:p_specific]
 
     if(is.null(start_alpha)) {
         start_fit <- stats::kmeans(all_alpha, centers = num_archetypes, nstart = 50)
@@ -580,7 +579,7 @@ SAGEE <- function(y,
             stop("start_beta must be a ", p_specific, " x ", num_species, " matrix (columns of the Xbeta design matrix by species).")
         new_beta <- start_beta
         }
-    rm(dostartfit, all_alpha, Xmat_initial, i)
+    rm(all_alpha, Xmat_initial, i)
 
 
     .get_working_cor <- function(working_cor,
@@ -766,7 +765,8 @@ SAGEE <- function(y,
                                                           "pearson_residuals",
                                                           "working_correlation_control",
                                                           "num_sites"),
-                                              .errorhandling = "stop") %dopar% update_correlation_fn(j)
+                                              .errorhandling = "stop",
+                                              .packages = c("GpGp", "fields")) %dopar% update_correlation_fn(j)
 
                 for(j in 1:num_archetypes) {
                     if(is.null(update_results[[j]]))
@@ -1091,12 +1091,7 @@ SAGEE <- function(y,
         marginal_variance <- pmax(marginal_variance, 1e-6) ## protect against variances too close to zero
         pearsonres <- res / sqrt(marginal_variance)
 
-        cw_working_cor <- .get_working_cor(working_cor = working_cor,
-                                           archetype = j,
-                                           common = working_correlation_control$common)
-        Rchol <- t(chol(cw_working_cor))
-        whitened_pearsonres <- forwardsolve(Rchol, pearsonres)
-        out <- colSums(whitened_pearsonres^2) + colSums(log(marginal_variance)) + 2 * sum(log(diag(Rchol)))
+        out <- .whitened_ss(pearsonres, archetype = j) + colSums(log(marginal_variance))
         return(out)
         }
 
