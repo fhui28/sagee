@@ -434,6 +434,7 @@ GEEfn <- function(y,
             Q <- as.vector(crossprod(U_update, delta_update))
             }
         if(!fix_alpha) {
+            # print(all_eta %>% colMeans)
             delta <- solve(M, U)
             Q <- as.vector(crossprod(U, delta))
             }
@@ -622,7 +623,7 @@ GEEfn <- function(y,
         cw_theta <- c(new_alpha, as.vector(new_beta))
         cw_disp_param <- new_disp_param
         cw_pow_param <- new_pow_param
-
+            
         #' ## Update coefficients
         #' STEP HALVING: theta_try = theta + step_size * Delta, where step_size = 1, 1/2, 1/4, ... Accept when Q(theta_try) <= Q(theta)
         current <- selected_inner_fn(theta = cw_theta, disp_param = cw_disp_param, pow_param = cw_pow_param)
@@ -647,7 +648,6 @@ GEEfn <- function(y,
                 }
             step_factor <- 0.5 * step_factor
             }
-        
         
         new_theta <- new_theta_try
         if(fix_alpha)
@@ -713,7 +713,6 @@ GEEfn <- function(y,
             converged <- TRUE
             break;
             }
-
         }
 
     ##---------------------------------
