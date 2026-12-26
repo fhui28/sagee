@@ -521,7 +521,7 @@ SAGEE <- function(y,
         power_param <- 1.6
         
         if(!(family$family[1] %in% c("negative_binomial", "tweedie"))) {
-            dostartfit <- glm2::glm.fit(x = Xmat_initial, y = y[,i], family = family, intercept = FALSE)
+            dostartfit <- glm2::glm.fit2(x = Xmat_initial, y = y[,i], family = family, intercept = FALSE)
             if(family$family[1] %in% c("gaussian", "Gamma", "inverse.gaussian")) {
                 use_obs <- dostartfit$weights > 0
                 disp_param <- sum((dostartfit$weights * dostartfit$residuals^2)[use_obs]) / dostartfit$df.residual
