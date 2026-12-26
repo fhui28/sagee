@@ -630,8 +630,7 @@ SAGEE <- function(y,
         ##---------------------------------
         update_beta_dispersion_fn <- function(j) {
             Ind <- (1:num_species)[cw_species_groupings == j]
-            print(Ind)
-            
+
             if(length(Ind) >= 1) {
                 #' Skip the refit if the correlation is fixed and membership is unchanged.
                 if(correlation_is_fixed && !is.null(previous_species_groupings) && identical(Ind, (1:num_species)[previous_species_groupings == j]))
@@ -640,7 +639,7 @@ SAGEE <- function(y,
                 update_fit <- GEEfn(y = y[, Ind, drop = FALSE],
                                     Xmat_alpha = Xmat_alpha,
                                     Xmat_beta = Xmat_beta,
-                                    start_alpha = cw_alpha[j, ],
+                                    #start_alpha = cw_alpha[j, ],
                                     #start_beta = cw_beta[, Ind, drop = FALSE],
                                     family = family,
                                     weights = weights[Ind],
