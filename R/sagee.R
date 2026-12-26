@@ -607,8 +607,12 @@ SAGEE <- function(y,
     
     working_chol <- .compute_working_chol(working_cor)
     correlation_is_fixed <- working_correlation_control$cor_type %in% c("independence", "supplied")
-    previous_species_groupings <- NULL
     
+    # Record species groupings history for convergence checking
+    previous_species_groupings <- NULL
+    groupings_locked <- FALSE
+    groupings_history <- list()
+
     
     ##---------------------------------
     #' Go go algorithm!
@@ -977,9 +981,38 @@ SAGEE <- function(y,
         candidate_QQ <- QQ[cbind(1:num_species, candidate_species_groupings)]
         relative_improvement <- (cw_QQ - candidate_QQ) / pmax(abs(cw_QQ), 1)
         species_to_switch <- which(candidate_species_groupings != cw_species_groupings & relative_improvement > control$grouping_tol)
+        
         new_species_groupings <- cw_species_groupings
-        new_species_groupings[species_to_switch] <- candidate_species_groupings[species_to_switch]
+        if(!groupings_locked) {
+            new_species_groupings[species_to_switch] <- candidate_species_groupings[species_to_switch]
+            groupings_history[[k]] <- list(groupings = unname(cw_species_groupings),
+                                           pseudologLik = -0.5 * sum(cw_QQ),
+                                           beta = new_beta,
+                                           disp_param = new_disp_param,
+                                           alpha = new_alpha,
+                                           power_param = new_power_param)
+        
+            
+            compare_earlier_visits <- which(sapply(groupings_history, function(x) identical(x$groupings, unname(new_species_groupings))))
+            
+            # Attempt to check of cycling, based on whether the algorithm is returning to a grouping that it has already fitted twice
+            # If cycling is detected, pick the fitted grouping in the cycle with the highest pseudo-log-likelihood, and hold the groupings fixed from then on.
+            if(any(new_species_groupings != cw_species_groupings) && length(compare_earlier_visits) >= 2) {
+                cycle <- groupings_history[max(compare_earlier_visits):k]
+                best_in_cycle <- cycle[[which.max(sapply(cycle, function(x) x$pseudologLik))]]
+                #unstable_species <- which(apply(sapply(cycle, function(x) x$groupings), 1, function(x) length(unique(x)) > 1))
+                
+                new_species_groupings <- best_in_cycle$groupings
+                new_alpha <- best_in_cycle$alpha
+                new_beta <- best_in_cycle$beta
+                new_disp_param <- best_in_cycle$disp_param
+                new_power_param <- best_in_cycle$power_param
+                previous_species_groupings <- NULL 
+                groupings_locked <- TRUE
+                }
+            }
 
+        
         #' Check for empty archetypes after species reassignment
         new_archetype_sizes <- tabulate(new_species_groupings, nbins = num_archetypes)
         if(any(new_archetype_sizes == 0))
