@@ -95,6 +95,7 @@ select_curvature <- function(...,
                                   curvature = c(NA, curvature, NA),
                                   row.names = NULL)
 
+    # Fix the call of the final selected fit to mimick the call to SAGEE()
     selected_call <- match.call() 
     selected_call[[1]] <- quote(SAGEE)
     selected_call$candidate_archetypes <- NULL
