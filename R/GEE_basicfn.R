@@ -708,7 +708,7 @@ GEEfn <- function(y,
 
         err <- sum(abs(new_theta[convergence_indices] - cw_theta[convergence_indices])) / sum(abs(cw_theta[convergence_indices]) + 1e-5) ## Relative change in regression coefficients
         if(control$trace)
-            message("Iteration: ", k, "\t Relative change in regression coefficients: ", round(err, 4))
+            message("GEE iteration: ", k, "\t Relative change in regression coefficients: ", round(err, 4))
         if(err < control$tol) {
             converged <- TRUE
             break;
