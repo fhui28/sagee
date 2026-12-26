@@ -18,6 +18,7 @@ Imports:
     bindata,
     doParallel,
     foreach,
+    glm2,
     GpGp,
     lifecycle,
     Matrix,
