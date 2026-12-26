@@ -314,7 +314,6 @@ GEEfn <- function(y,
     if(!(family$family %in% c("binomial", "poisson", "gaussian", "negative_binomial", "Gamma", "inverse.gaussian", "tweedie")))
         stop("Proposed family is not supported...sorry!")
 
-
     R_chol <- tryCatch(chol(workingcorrelation), error = function(e) { stop("workingcorrelation must be positive definite.") })
     num_sites <- nrow(y)
     num_species <- ncol(y)
@@ -384,46 +383,47 @@ GEEfn <- function(y,
             all_eta <- already_all_eta
 
         all_mu <- family$linkinv(all_eta)
-        all_residual <- y - all_mu
-        U <- numeric(p_total)
-        M <- matrix(0, nrow = p_total, ncol = p_total)
-
-        if(return_species_U)
+        disp_matrix <- matrix(disp_param, nrow = num_sites, ncol = num_species, byrow = TRUE)
+        if(family$family[1] %in% c("poisson", "binomial", "gaussian", "Gamma", "inverse.gaussian"))
+            all_variance <- family$variance(all_mu) * disp_matrix
+        if(family$family[1] == "negative_binomial")
+            all_variance <- family$variance(all_mu, phi = disp_matrix)
+        if(family$family[1] == "tweedie")
+            all_variance <- family$variance(all_mu, power = matrix(pow_param, nrow = num_sites, ncol = num_species, byrow = TRUE), phi = disp_matrix)
+        root_variance <- sqrt(pmax(all_variance, 1e-6))
+    
+        Ainv_sqrt_dmudeta <- matrix(family$mu.eta(all_eta), nrow = num_sites, ncol = num_species) / root_variance # A_j^{-1/2} dmu_j/deta_j, one column per species
+        scaled_residual <- (y - all_mu) / root_variance
+        
+        ## Score vector: column j holds the contribution of species j
+        ## Columns: [alpha | beta_1 | beta_2 | ... | beta_m]
+        Ainv_sqrt_dmudeta_Rinv_residual <- Ainv_sqrt_dmudeta * (Rinv %*% scaled_residual)
+        U_beta <- crossprod(Xmat_beta, Ainv_sqrt_dmudeta_Rinv_residual) * rep(weights, each = p_specific)
+        U_alpha <- crossprod(Xmat_alpha, Ainv_sqrt_dmudeta_Rinv_residual) * rep(weights, each = p_shared)
+        U <- c(rowSums(U_alpha), as.vector(U_beta))
+        if(return_species_U) {
             species_U <- matrix(0, nrow = p_total, ncol = num_species)
-
-        for(j in 1:num_species) {
-            specific_idx <- p_shared + (j - 1) * p_specific + 1:p_specific
-
-            if(family$family[1] %in% c("poisson", "binomial", "gaussian", "Gamma", "inverse.gaussian"))
-                variance_j <- family$variance(all_mu[,j]) * disp_param[j]
-            if(family$family[1] == "negative_binomial")
-                variance_j <- family$variance(all_mu[,j], phi = disp_param[j])
-            if(family$family[1] == "tweedie")
-                variance_j <- family$variance(all_mu[,j], power = pow_param[j], phi = disp_param[j])
-
-            variance_j <- pmax(variance_j, 1e-6) # Prevent numerical issues with very small variances
-            dmudeta_j <- family$mu.eta(all_eta[,j])
-            Ajinv_sqrt_dmudeta_j <- dmudeta_j / sqrt(variance_j)
-
-            ## Derivative matrix for response j
-            ## Columns: [alpha | beta_1 | beta_2 | ... | beta_m]
-            D_scaled <- cbind(Xmat_alpha * Ajinv_sqrt_dmudeta_j, Xmat_beta * Ajinv_sqrt_dmudeta_j)
-            Rinv_all <- Rinv %*% cbind(D_scaled, all_residual[,j] / sqrt(variance_j))
-
-            ## Accumulate first and second derivatives for NR update
-            cw_U <- weights[j] * drop(crossprod(D_scaled, Rinv_all[, ncol(Rinv_all)]))
-            U[1:p_shared] <- U[1:p_shared] + cw_U[1:p_shared]
-            U[specific_idx] <- U[specific_idx] + cw_U[-(1:p_shared)]
-            if(return_species_U) {
-                species_U[1:p_shared, j] <- cw_U[1:p_shared]
-                species_U[specific_idx, j] <- cw_U[-(1:p_shared)]
-                }
-
-            cw_M <- as.matrix(weights[j] * crossprod(D_scaled, Rinv_all[, 1:ncol(D_scaled)]))
-            all_index <- c(1:p_shared, specific_idx)
-            M[all_index, all_index] <- M[all_index, all_index] + cw_M
+            species_U[1:p_shared, ] <- U_alpha
+            species_U[cbind(p_shared + 1:(p_specific * num_species), rep(1:num_species, each = p_specific))] <- as.vector(U_beta)
             }
-
+        
+        ## M matrix: block structure with shared and species-specific blocks
+        M <- matrix(0, nrow = p_total, ncol = p_total)
+        weighted_Ainv_sqrt_dmudeta <- Ainv_sqrt_dmudeta * rep(sqrt(weights), each = num_sites)
+        M[1:p_shared, 1:p_shared] <- crossprod(Xmat_alpha, (Rinv * tcrossprod(weighted_Ainv_sqrt_dmudeta)) %*% Xmat_alpha)
+        for(l in 1:p_specific) {
+            Ainv_sqrt_dmudeta_Rinv_Ainv_sqrt_dmudeta_Xbeta <- Ainv_sqrt_dmudeta * (Rinv %*% (Ainv_sqrt_dmudeta * Xmat_beta[, l]))
+            idx_l <- p_shared + (1:num_species - 1) * p_specific + l
+            M_alpha_beta <- crossprod(Xmat_alpha, Ainv_sqrt_dmudeta_Rinv_Ainv_sqrt_dmudeta_Xbeta) * rep(weights, each = p_shared)
+            M[1:p_shared, idx_l] <- M_alpha_beta
+            M[idx_l, 1:p_shared] <- t(M_alpha_beta)
+            M_beta_beta <- crossprod(Xmat_beta, Ainv_sqrt_dmudeta_Rinv_Ainv_sqrt_dmudeta_Xbeta) * rep(weights, each = p_specific)
+            for(m in 1:p_specific)
+                M[cbind(p_shared + (1:num_species - 1) * p_specific + m, idx_l)] <- M_beta_beta[m, ]
+            }
+        rm(weighted_Ainv_sqrt_dmudeta, Ainv_sqrt_dmudeta_Rinv_Ainv_sqrt_dmudeta_Xbeta, Ainv_sqrt_dmudeta_Rinv_residual)
+        
+        
         if(fix_alpha) {
             U_update <- U[-(1:p_shared)]
             M_update <- M[-(1:p_shared), -(1:p_shared)]
