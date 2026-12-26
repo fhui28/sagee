@@ -450,7 +450,7 @@ SAGEE <- function(y,
         }
 
 
-    control_defaults <- list(maxit = 30, tol = 1e-5, grouping_tol = 1e-2, trace = FALSE)
+    control_defaults <- list(maxit = 50, tol = 1e-5, grouping_tol = 1e-2, trace = FALSE)
     control <- utils::modifyList(control_defaults, control)
 
     ##---------------------------------
