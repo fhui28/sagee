@@ -629,6 +629,8 @@ SAGEE <- function(y,
         ##---------------------------------
         update_beta_dispersion_fn <- function(j) {
             Ind <- (1:num_species)[cw_species_groupings == j]
+            #print(Ind)
+            
             if(length(Ind) >= 1) {
                 #' Skip the refit if the correlation is fixed and membership is unchanged.
                 if(correlation_is_fixed && !is.null(previous_species_groupings) && identical(Ind, (1:num_species)[previous_species_groupings == j]))
@@ -638,7 +640,7 @@ SAGEE <- function(y,
                                     Xmat_alpha = Xmat_alpha,
                                     Xmat_beta = Xmat_beta,
                                     start_alpha = cw_alpha[j, ],
-                                    start_beta = cw_beta[, Ind, drop = FALSE],
+                                    #start_beta = cw_beta[, Ind, drop = FALSE],
                                     family = family,
                                     weights = weights[Ind],
                                     workingcorrelation = .get_working_cor(working_cor = working_cor,
@@ -776,8 +778,8 @@ SAGEE <- function(y,
                     working_cor[[j]] <- update_results[[j]]$working_cor
                     }
                 rm(update_results, update_correlation_fn)
+                }
             }
-        }
         if(working_correlation_control$cor_type == "NNGP") {
             marginal_mean <- tcrossprod(Xmat_alpha, new_alpha)[, cw_species_groupings, drop = FALSE] + Xmat_beta %*% new_beta
             marginal_mean <- family$linkinv(marginal_mean)
@@ -833,7 +835,7 @@ SAGEE <- function(y,
                               control = list(iter.max = 100, trace = 0, rel.tol = 1e-6))
 
                 return(opt)
-            }
+                }
 
             .working_cor_from_par <- function(par,
                                               covfun,
