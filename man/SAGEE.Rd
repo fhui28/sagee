@@ -17,8 +17,8 @@ SAGEE(
     NULL, matern_smoothness = 0.5, num_neighbors = 30, spatial_coords = NULL, common =
     TRUE),
   num_cores = NULL,
-  control = list(maxit = 30, tol = 1e-05, grouping_tol = 0.01, trace = FALSE),
-  GEE_control = list(maxit = 30, tol = 1e-05, step_halving_maxit = 30, trace = FALSE)
+  control = list(maxit = 50, tol = 1e-05, grouping_tol = 0.01, trace = FALSE),
+  GEE_control = list(maxit = 50, tol = 1e-05, step_halving_maxit = 30, trace = FALSE)
 )
 }
 \arguments{

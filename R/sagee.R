@@ -338,8 +338,8 @@ SAGEE <- function(y,
                                                      spatial_coords = NULL,
                                                      common = TRUE),
                   num_cores = NULL,
-                  control = list(maxit = 30, tol = 1e-5, grouping_tol = 1e-2, trace = FALSE),
-                  GEE_control = list(maxit = 30, tol = 1e-5, step_halving_maxit = 30, trace = FALSE)) {
+                  control = list(maxit = 50, tol = 1e-5, grouping_tol = 1e-2, trace = FALSE),
+                  GEE_control = list(maxit = 50, tol = 1e-5, step_halving_maxit = 30, trace = FALSE)) {
 
     ##---------------------------------
     #' # Initial set up
