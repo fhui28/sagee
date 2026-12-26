@@ -610,8 +610,7 @@ GEEfn <- function(y,
     ##---------------------------------
     converged <- FALSE
     err <- Inf
-    Q_new <- Inf
-    Rinv <- solve(workingcorrelation)
+    Rinv <- chol2inv(R_chol)
     penalty_object <- build_penalty_matrix(penalty_alpha = penalty_alpha,
                                            penalty_offset = penalty_offset,
                                            lambda_alpha = lambda_alpha,
@@ -636,25 +635,25 @@ GEEfn <- function(y,
         for(ihalf in 0:control$step_halving_maxit) {
             new_theta_try <- cw_theta + step_factor * delta
             trial <- try(selected_inner_fn(theta = new_theta_try, disp_param = cw_disp_param, pow_param = cw_pow_param), silent = TRUE)
-
+            
             if(inherits(trial, "try-error")) {
                 step_factor <- 0.5 * step_factor
                 next;
                 }
-
+            
             if(trial$Q <= Q_old) {
                 #accepted <- TRUE
                 break;
                 }
             step_factor <- 0.5 * step_factor
             }
-
+        
+        
         new_theta <- new_theta_try
         if(fix_alpha)
             new_theta[1:p_shared] <- as.vector(start_alpha)
         new_alpha <- new_theta[1:p_shared]
         new_beta <- matrix(new_theta[-(1:p_shared)], nrow = p_specific, ncol = num_species, byrow = FALSE)
-        Q_new <- trial$Q
         new_linear_predictor <- as.vector(Xmat_alpha %*% new_alpha) + Xmat_beta %*% new_beta
         new_fitted_value <- family$linkinv(new_linear_predictor)
 
