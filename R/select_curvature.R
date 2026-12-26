@@ -13,10 +13,12 @@
 #'
 #' @param candidate_archetypes An increasing integer vector containing the candidate numbers of archetypes. At least three consecutive candidate values are required.
 #' @param trace Logical value indicating whether progress messages should be printed.
-#' @param ... Arguments passed to [SAGEE()]. The `num_archetypes` argument must *not* be supplied because it is set internally from `candidate_archetypes`.
+#' @param ... Arguments passed to [SAGEE()]. Among other arguments, the `num_archetypes` argument must *not* be supplied because it is set internally from `candidate_archetypes`.
 #'
 #' @details
-#' See Zhang et al., (2017) for the (very simple!) idea and mathetical principles underlying the curvature method for selecting the number of clusters.
+#' See Zhang et al., (2017) for the (very simple!) idea and mathematical principles underlying the curvature method for selecting the number of clusters.
+#' 
+#' Note by construction of the method, the first and last candidate values are not considered for selection. Therefore, please ensure that the "desired" selected number of archetypes is not at the boundary of the candidate values.
 #'
 #' @return A list containing the following elements (not necessarily in order):
 #' \itemize{
@@ -31,7 +33,7 @@
 #' Zhang, Y., Mandziuk J, Quek C. H., and Goh, B.W. (2017).
 #' Curvature-based method for determining the number of clusters
 #' \emph{Information Sciences}.
-#' \doi{https://doi.org/10.1016/j.ins.2017.05.024}
+#' \doi{10.1016/j.ins.2017.05.024}
 #'
 #' @seealso
 #' [SAGEE()], [summary.sagee()]
@@ -93,6 +95,14 @@ select_curvature <- function(...,
                                   curvature = c(NA, curvature, NA),
                                   row.names = NULL)
 
+    selected_call <- match.call() 
+    selected_call[[1]] <- quote(SAGEE)
+    selected_call$candidate_archetypes <- NULL
+    selected_call$trace <- NULL
+    selected_call$num_archetypes <- selected_num_archetypes
+    selected_fit$call <- selected_call
+    rm(selected_call)
+    
     out <- list(call = match.call(),
                 selected_num_archetypes = selected_num_archetypes,
                 selected_fit = selected_fit,

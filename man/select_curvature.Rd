@@ -7,7 +7,7 @@
 select_curvature(..., candidate_archetypes, trace = TRUE)
 }
 \arguments{
-\item{...}{Arguments passed to \code{\link[=SAGEE]{SAGEE()}}. The \code{num_archetypes} argument must \emph{not} be supplied because it is set internally from \code{candidate_archetypes}.}
+\item{...}{Arguments passed to \code{\link[=SAGEE]{SAGEE()}}. Among other arguments, the \code{num_archetypes} argument must \emph{not} be supplied because it is set internally from \code{candidate_archetypes}.}
 
 \item{candidate_archetypes}{An increasing integer vector containing the candidate numbers of archetypes. At least three consecutive candidate values are required.}
 
@@ -34,13 +34,15 @@ C_g = \frac{J_{g-1} - J_g}{J_g - J_{g+1}},
 where \eqn{J_g = -2 \ell_g} and \eqn{\ell_g} denotes the SAGEE pseudo-log-likelihood for a model with \eqn{g} archetypes. The selected number of archetypes is the value of \eqn{g} with the largest curvature ratio.
 }
 \details{
-See Zhang et al., (2017) for the (very simple!) idea and mathetical principles underlying the curvature method for selecting the number of clusters.
+See Zhang et al., (2017) for the (very simple!) idea and mathematical principles underlying the curvature method for selecting the number of clusters.
+
+Note by construction of the method, the first and last candidate values are not considered for selection. Therefore, please ensure that the "desired" selected number of archetypes is not at the boundary of the candidate values.
 }
 \references{
 Zhang, Y., Mandziuk J, Quek C. H., and Goh, B.W. (2017).
 Curvature-based method for determining the number of clusters
 \emph{Information Sciences}.
-\doi{https://doi.org/10.1016/j.ins.2017.05.024}
+\doi{10.1016/j.ins.2017.05.024}
 }
 \seealso{
 \code{\link[=SAGEE]{SAGEE()}}, \code{\link[=summary.sagee]{summary.sagee()}}
