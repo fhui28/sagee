@@ -313,6 +313,7 @@
 #'
 #'
 #' @importFrom fields stationary.cov spatialProcess
+#' @importFrom glm2 glm2
 #' @importFrom GpGp order_maxmin find_ordered_nn vecchia_Linv
 #' @importFrom mgcv gam nb tw
 #' @importFrom Matrix sparseMatrix
@@ -520,7 +521,7 @@ SAGEE <- function(y,
         power_param <- 1.6
         
         if(!(family$family[1] %in% c("negative_binomial", "tweedie"))) {
-            dostartfit <- stats::glm.fit(x = Xmat_initial, y = y[,i], family = family, intercept = FALSE)
+            dostartfit <- glm2::glm.fit(x = Xmat_initial, y = y[,i], family = family, intercept = FALSE)
             if(family$family[1] %in% c("gaussian", "Gamma", "inverse.gaussian")) {
                 use_obs <- dostartfit$weights > 0
                 disp_param <- sum((dostartfit$weights * dostartfit$residuals^2)[use_obs]) / dostartfit$df.residual
@@ -629,7 +630,7 @@ SAGEE <- function(y,
         ##---------------------------------
         update_beta_dispersion_fn <- function(j) {
             Ind <- (1:num_species)[cw_species_groupings == j]
-            #print(Ind)
+            print(Ind)
             
             if(length(Ind) >= 1) {
                 #' Skip the refit if the correlation is fixed and membership is unchanged.
