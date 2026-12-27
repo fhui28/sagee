@@ -403,7 +403,10 @@ GEEfn <- function(y,
         
         ## Score vector: column j holds the contribution of species j
         ## Columns: [alpha | beta_1 | beta_2 | ... | beta_m]
-        Ainv_sqrt_dmudeta_Rinv_residual <- Ainv_sqrt_dmudeta * (Rinv %*% scaled_residual)
+        if(is_independence) 
+            Ainv_sqrt_dmudeta_Rinv_residual <- Ainv_sqrt_dmudeta * scaled_residual
+        if(!is_independence)
+            Ainv_sqrt_dmudeta_Rinv_residual <- Ainv_sqrt_dmudeta * (Rinv %*% scaled_residual)
         U_beta <- crossprod(Xmat_beta, Ainv_sqrt_dmudeta_Rinv_residual) * rep(weights, each = p_specific)
         U_alpha <- crossprod(Xmat_alpha, Ainv_sqrt_dmudeta_Rinv_residual) * rep(weights, each = p_shared)
         U <- c(rowSums(U_alpha), as.vector(U_beta))
@@ -411,14 +414,20 @@ GEEfn <- function(y,
             species_U <- matrix(0, nrow = p_total, ncol = num_species)
             species_U[1:p_shared, ] <- U_alpha
             species_U[cbind(p_shared + 1:(p_specific * num_species), rep(1:num_species, each = p_specific))] <- as.vector(U_beta)
-            }
+            } 
         
         ## M matrix: block structure with shared and species-specific blocks
         M <- matrix(0, nrow = p_total, ncol = p_total)
         weighted_Ainv_sqrt_dmudeta <- Ainv_sqrt_dmudeta * rep(sqrt(weights), each = num_sites)
-        M[1:p_shared, 1:p_shared] <- crossprod(Xmat_alpha, (Rinv * tcrossprod(weighted_Ainv_sqrt_dmudeta)) %*% Xmat_alpha)
+        if(is_independence)
+            M[1:p_shared, 1:p_shared] <- crossprod(Xmat_alpha * sqrt(rowSums(weighted_Ainv_sqrt_dmudeta^2)))
+        if(!is_independence)
+            M[1:p_shared, 1:p_shared] <- crossprod(Xmat_alpha, (Rinv * tcrossprod(weighted_Ainv_sqrt_dmudeta)) %*% Xmat_alpha)
         for(l in 1:p_specific) {
-            Ainv_sqrt_dmudeta_Rinv_Ainv_sqrt_dmudeta_Xbeta <- Ainv_sqrt_dmudeta * (Rinv %*% (Ainv_sqrt_dmudeta * Xmat_beta[, l]))
+            if(is_independence)
+                Ainv_sqrt_dmudeta_Rinv_Ainv_sqrt_dmudeta_Xbeta <- Ainv_sqrt_dmudeta * (Ainv_sqrt_dmudeta * Xmat_beta[, l])
+            if(!is_independence)
+                Ainv_sqrt_dmudeta_Rinv_Ainv_sqrt_dmudeta_Xbeta <- Ainv_sqrt_dmudeta * (Rinv %*% (Ainv_sqrt_dmudeta * Xmat_beta[, l]))
             idx_l <- p_shared + (1:num_species - 1) * p_specific + l
             M_alpha_beta <- crossprod(Xmat_alpha, Ainv_sqrt_dmudeta_Rinv_Ainv_sqrt_dmudeta_Xbeta) * rep(weights, each = p_shared)
             M[1:p_shared, idx_l] <- M_alpha_beta
@@ -616,7 +625,10 @@ GEEfn <- function(y,
     ##---------------------------------
     converged <- FALSE
     err <- Inf
-    Rinv <- chol2inv(R_chol)
+    if(is_independence)
+        Rinv <- chol2inv(R_chol)
+    if(!is_independence)
+        Rinv <- NULL
     penalty_object <- build_penalty_matrix(penalty_alpha = penalty_alpha,
                                            penalty_offset = penalty_offset,
                                            lambda_alpha = lambda_alpha,
