@@ -626,9 +626,9 @@ GEEfn <- function(y,
     converged <- FALSE
     err <- Inf
     if(is_independence)
-        Rinv <- chol2inv(R_chol)
-    if(!is_independence)
         Rinv <- NULL
+    if(!is_independence)
+        Rinv <- chol2inv(R_chol)
     penalty_object <- build_penalty_matrix(penalty_alpha = penalty_alpha,
                                            penalty_offset = penalty_offset,
                                            lambda_alpha = lambda_alpha,
