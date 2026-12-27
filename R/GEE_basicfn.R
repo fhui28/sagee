@@ -314,7 +314,13 @@ GEEfn <- function(y,
     if(!(family$family %in% c("binomial", "poisson", "gaussian", "negative_binomial", "Gamma", "inverse.gaussian", "tweedie")))
         stop("Proposed family is not supported...sorry!")
 
-    R_chol <- tryCatch(chol(workingcorrelation), error = function(e) { stop("workingcorrelation must be positive definite.") })
+    is_independence <- all(diag(workingcorrelation) == 1) && sum(workingcorrelation != 0) == nrow(workingcorrelation)
+    if(is_independence)
+        R_chol <- workingcorrelation # The Cholesky factor of an identity matrix is itself
+    if(!is_independence)
+        R_chol <- tryCatch(chol(workingcorrelation), error = function(e) { stop("workingcorrelation must be positive definite.") })
+
+        
     num_sites <- nrow(y)
     num_species <- ncol(y)
     p_shared <- ncol(Xmat_alpha)
@@ -434,7 +440,6 @@ GEEfn <- function(y,
             Q <- as.vector(crossprod(U_update, delta_update))
             }
         if(!fix_alpha) {
-            # print(all_eta %>% colMeans)
             delta <- solve(M, U)
             Q <- as.vector(crossprod(U, delta))
             }
