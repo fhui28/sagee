@@ -316,7 +316,7 @@
 #' @importFrom glm2 glm2
 #' @importFrom GpGp order_maxmin find_ordered_nn vecchia_Linv
 #' @importFrom mgcv gam nb tw
-#' @importFrom Matrix sparseMatrix
+#' @importFrom Matrix Diagonal sparseMatrix
 #' @importFrom stats coef glm kmeans model.matrix optim median dist cov2cor nlminb
 #' @importFrom utils modifyList
 #' @importFrom doParallel registerDoParallel
@@ -1034,7 +1034,7 @@ SAGEE <- function(y,
         # print(new_working_cor_params)
 
         if(control$trace)
-            message("Iteration: ", k, "\t Relative change in regression coefficients: ", round(err, 4))
+            message("Outer iteration: ", k, "\t Relative change in regression coefficients: ", round(err, 4))
         if(err < control$tol) {
             converged <- TRUE
             break;
