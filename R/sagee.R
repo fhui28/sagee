@@ -609,11 +609,9 @@ SAGEE <- function(y,
     working_chol <- .compute_working_chol(working_cor)
     correlation_is_fixed <- working_correlation_control$cor_type %in% c("independence", "supplied")
     
-    # Record species groupings history for convergence checking
+    # Record the previous species groupings, so that refits can be skipped when the correlation is fixed and membership is unchanged
     previous_species_groupings <- NULL
-    groupings_locked <- FALSE
-    groupings_history <- list()
-
+    
     
     ##---------------------------------
     #' Go go algorithm!
@@ -934,24 +932,23 @@ SAGEE <- function(y,
             working_chol <- .compute_working_chol(working_cor)
         
         update_group_assignment_fn <- function(j) {
-            updated_fitted_values <- family$linkinv(as.vector(Xmat_alpha %*% new_alpha[j,]) + Xmat_beta %*% new_beta)
-            res <- y - updated_fitted_values
-            if(family$family[1] %in% c("poisson", "binomial", "gaussian", "Gamma", "inverse.gaussian"))
-                marginal_variance <- family$variance(updated_fitted_values) * matrix(new_disp_param, nrow = num_sites, ncol = num_species, byrow = TRUE)
-            if(family$family[1] == "negative_binomial")
-                marginal_variance <- family$variance(updated_fitted_values, phi = matrix(new_disp_param, nrow = num_sites, ncol = num_species, byrow = TRUE))
-            if(family$family[1] == "tweedie")
-                marginal_variance <- family$variance(updated_fitted_values, phi = matrix(new_disp_param, nrow = num_sites, ncol = num_species, byrow = TRUE), power = matrix(new_power_param, nrow = num_sites, ncol = num_species, byrow = TRUE))
-            marginal_variance <- pmax(marginal_variance, 1e-6) ## protect against variances too close to zero
+            #' Reestimate the species-specific parameters under the candidate, holding the archetypal coefficients fixed
+            refit <- GEEfn(y = y,
+                           Xmat_alpha = Xmat_alpha,
+                           Xmat_beta = Xmat_beta,
+                           start_alpha = new_alpha[j, ],
+                           fix_alpha = TRUE,
+                           family = family,
+                           weights = weights,
+                           workingcorrelation = Matrix::Diagonal(x = 1, n = num_sites), # Refit under working independence, even in the spatial case, for stability reasons
+                           se = FALSE,
+                           control = GEE_control)
+            
+            res <- refit$residuals
+            marginal_variance <- refit$variance 
             pearsonres <- res / sqrt(marginal_variance)
-
+            
             out <- .whitened_ss(pearsonres, archetype = j) + colSums(log(marginal_variance))
-            # cw_working_cor <- .get_working_cor(working_cor = working_cor,
-            #                                    archetype = j,
-            #                                    common = working_correlation_control$common)
-            # Rchol <- t(chol(cw_working_cor))
-            # whitened_pearsonres <- forwardsolve(Rchol, pearsonres)
-            # out <- colSums(whitened_pearsonres^2) + colSums(log(marginal_variance)) + 2 * sum(log(diag(Rchol)))
             return(out)
             }
 
@@ -985,44 +982,16 @@ SAGEE <- function(y,
         species_to_switch <- which(candidate_species_groupings != cw_species_groupings & relative_improvement > control$grouping_tol)
         
         new_species_groupings <- cw_species_groupings
-        if(!groupings_locked) {
-            new_species_groupings[species_to_switch] <- candidate_species_groupings[species_to_switch]
-            groupings_history[[k]] <- list(groupings = unname(cw_species_groupings),
-                                           pseudologLik = -0.5 * sum(cw_QQ),
-                                           beta = new_beta,
-                                           disp_param = new_disp_param,
-                                           alpha = new_alpha,
-                                           power_param = new_power_param)
-        
-            
-            compare_earlier_visits <- which(sapply(groupings_history, function(x) identical(x$groupings, unname(new_species_groupings))))
-            
-            # Attempt to check of cycling, based on whether the algorithm is returning to a grouping that it has already fitted twice
-            # If cycling is detected, pick the fitted grouping in the cycle with the highest pseudo-log-likelihood, and hold the groupings fixed from then on.
-            if(any(new_species_groupings != cw_species_groupings) && length(compare_earlier_visits) >= 2) {
-                cycle <- groupings_history[max(compare_earlier_visits):k]
-                best_in_cycle <- cycle[[which.max(sapply(cycle, function(x) x$pseudologLik))]]
-                #unstable_species <- which(apply(sapply(cycle, function(x) x$groupings), 1, function(x) length(unique(x)) > 1))
-                
-                new_species_groupings <- best_in_cycle$groupings
-                new_alpha <- best_in_cycle$alpha
-                new_beta <- best_in_cycle$beta
-                new_disp_param <- best_in_cycle$disp_param
-                new_power_param <- best_in_cycle$power_param
-                previous_species_groupings <- NULL 
-                groupings_locked <- TRUE
-                }
-            }
-
+        new_species_groupings[species_to_switch] <- candidate_species_groupings[species_to_switch]
         
         #' Check for empty archetypes after species reassignment
         new_archetype_sizes <- tabulate(new_species_groupings, nbins = num_archetypes)
         if(any(new_archetype_sizes == 0))
             stop("One or more archetypes became empty during species reassignment. Please try fewer archetypes, different starting values, a larger control$grouping_tol, etc...")
 
-        # message("Relative_improvement: ", paste(signif(relative_improvement, 4), collapse = ", "))
-        # message("Reassigned species: ", paste(species_to_switch, collapse = ", "))
-        # message("Relative improvement gaps: ", paste(signif(relative_improvement[species_to_switch], 4), collapse = ", "))
+        message("Reassigned species: ", paste(species_to_switch, collapse = ", "))
+        #message("Relative improvement gaps: ", paste(signif(relative_improvement[species_to_switch], 4), collapse = ", "))
+
         pseudologLik <- -0.5 * sum(QQ[cbind(1:num_species, new_species_groupings)])
         rm(QQ, cw_QQ, candidate_QQ, relative_improvement, species_to_switch, update_group_assignment_fn)
 
