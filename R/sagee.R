@@ -634,19 +634,34 @@ SAGEE <- function(y,
                 if(correlation_is_fixed && !is.null(previous_species_groupings) && identical(Ind, (1:num_species)[previous_species_groupings == j]))
                     return(NULL)
                 
-                update_fit <- GEEfn(y = y[, Ind, drop = FALSE],
-                                    Xmat_alpha = Xmat_alpha,
-                                    Xmat_beta = Xmat_beta,
-                                    #start_alpha = cw_alpha[j, ],
-                                    #start_beta = cw_beta[, Ind, drop = FALSE],
-                                    family = family,
-                                    weights = weights[Ind],
-                                    workingcorrelation = .get_working_cor(working_cor = working_cor,
-                                                                          archetype = j,
-                                                                          common = working_correlation_control$common),
-                                    se = FALSE,
-
-                                    control = GEE_control)
+                update_fit <- try(GEEfn(y = y[, Ind, drop = FALSE],
+                                        Xmat_alpha = Xmat_alpha,
+                                        Xmat_beta = Xmat_beta,
+                                        start_alpha = if(k > 1 || !is.null(start_alpha)) cw_alpha[j, ] else NULL,
+                                        start_beta = if(k > 1 || !is.null(start_beta)) cw_beta[, Ind, drop = FALSE] else NULL,
+                                        family = family,
+                                        weights = weights[Ind],
+                                        workingcorrelation = .get_working_cor(working_cor = working_cor,
+                                                                              archetype = j,
+                                                                              common = working_correlation_control$common),
+                                        se = FALSE,
+                                        control = GEE_control), 
+                                  silent = TRUE)
+                
+                #' If the GEE fit fails, try again without starting values
+                if(inherits(update_fit, "try-error")) {
+                    update_fit <- GEEfn(y = y[, Ind, drop = FALSE],
+                                        Xmat_alpha = Xmat_alpha,
+                                        Xmat_beta = Xmat_beta,
+                                        family = family,
+                                        weights = weights[Ind],
+                                        workingcorrelation = .get_working_cor(working_cor = working_cor,
+                                                                              archetype = j,
+                                                                              common = working_correlation_control$common),
+                                        se = FALSE,
+                                        control = GEE_control)
+                    }
+                
                 return(update_fit)
                 }
             if(length(Ind) < 1)
