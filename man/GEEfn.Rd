@@ -38,9 +38,9 @@ GEEfn(
 
 \item{weights}{A numeric vector of positive weights with length equal to \code{ncol(y)}.}
 
-\item{workingcorrelation}{A symmetric, positive-definite numeric matrix describing the working correlation among rows within each response column, with \code{nrow(y)} rows and columns. Not this \emph{must} be supplied even if the proceeding argument \code{Rinv} is supplied, as the latter is used only for computational efficiency.}
+\item{workingcorrelation}{A symmetric, positive-definite numeric matrix describing the working correlation among rows within each response column, with \code{nrow(y)} rows and columns. Note this \emph{must} be supplied even if the proceeding argument \code{Rinv} is supplied, as the latter is used only for computational efficiency.}
 
-\item{Rinv}{Optional inverse of \code{workingcorrelation}. If supplied, then it is used directly instead and \code{workingcorrelation} is not ignored.}
+\item{Rinv}{Optional inverse of \code{workingcorrelation}. If supplied, then it is used directly in place of inverting \code{workingcorrelation}.}
 
 \item{family}{A \code{family} object describing the assumed link function and marginal mean-variance relationship. Currently supported families include Gaussian, binary, Poisson, gamma, inverse Gaussian, along with the negative binomial distribution with a log link function courtesy of the custom \code{\link[=nb2]{nb2()}} function, and the Tweedie distribution with a log link function courtesy of the custom \code{\link[=tweedielogfam]{tweedielogfam()}} function.}
 

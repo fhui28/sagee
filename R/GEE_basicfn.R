@@ -17,8 +17,8 @@
 #' @param lambda_alpha An optional vector of non-negative smoothing or penalty parameters, with one value corresponding to each matrix in `penalty_alpha`.
 #' @param penalty_offset An integer vector giving the *zero-based* starting location of each penalty matrix within the shared coefficient vector \eqn{\alpha}. An offset of zero means that the penalty begins at the first element of \eqn{\alpha}. The length of `penalty_offset` must equal the length of `penalty_alpha`.
 #' @param weights A numeric vector of positive weights with length equal to `ncol(y)`.
-#' @param workingcorrelation A symmetric, positive-definite numeric matrix describing the working correlation among rows within each response column, with `nrow(y)` rows and columns. Not this *must* be supplied even if the proceeding argument `Rinv` is supplied, as the latter is used only for computational efficiency.
-#' @param Rinv Optional inverse of `workingcorrelation`. If supplied, then it is used directly instead and `workingcorrelation` is not ignored.
+#' @param workingcorrelation A symmetric, positive-definite numeric matrix describing the working correlation among rows within each response column, with `nrow(y)` rows and columns. Note this *must* be supplied even if the proceeding argument `Rinv` is supplied, as the latter is used only for computational efficiency.
+#' @param Rinv Optional inverse of `workingcorrelation`. If supplied, then it is used directly in place of inverting `workingcorrelation`.
 #' @param family A `family` object describing the assumed link function and marginal mean-variance relationship. Currently supported families include Gaussian, binary, Poisson, gamma, inverse Gaussian, along with the negative binomial distribution with a log link function courtesy of the custom [nb2()] function, and the Tweedie distribution with a log link function courtesy of the custom [tweedielogfam()] function.
 #' @param start_alpha An optional numeric vector of starting values for the shared regression coefficients, with length equal to `ncol(Xmat_alpha)`.
 #' @param start_beta An optional numeric matrix of starting values for the response-specific regression coefficients, with `ncol(Xmat_beta)` rows and `ncol(y)` columns. Column \eqn{j} contains the starting values for response variable \eqn{j}.
@@ -628,6 +628,7 @@ GEEfn <- function(y,
     ##---------------------------------
     converged <- FALSE
     err <- Inf
+    current <- NULL 
     if(is_independence)
         Rinv <- NULL
     if(!is_independence && is.null(Rinv))        
