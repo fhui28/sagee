@@ -226,7 +226,7 @@ GEEfn <- function(y,
                   fix_alpha = FALSE,
                   se = TRUE,
                   return_vcov = FALSE,
-                  control = list(maxit = 50, tol = 1e-5, step_halving_maxit = 15, trace = FALSE)) {
+                  control = list(maxit = 50, tol = 1e-5, step_halving_maxit = 25, trace = FALSE)) {
 
     ##---------------------------------
     #' # Initial set up
@@ -340,7 +340,7 @@ GEEfn <- function(y,
     new_disp_param <- rep(1, num_species)
     new_pow_param <- rep(1.6, num_species)
 
-    control_defaults <- list(maxit = 50, tol = 1e-5, step_halving_maxit = 15, trace = FALSE)
+    control_defaults <- list(maxit = 50, tol = 1e-5, step_halving_maxit = 25, trace = FALSE)
     control <- utils::modifyList(control_defaults, control)
 
     if(!se && return_vcov)

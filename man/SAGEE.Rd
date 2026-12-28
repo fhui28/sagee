@@ -18,7 +18,7 @@ SAGEE(
     TRUE),
   num_cores = NULL,
   control = list(maxit = 50, tol = 1e-05, grouping_tol = 0.01, trace = FALSE),
-  GEE_control = list(maxit = 50, tol = 1e-05, step_halving_maxit = 15, trace = FALSE)
+  GEE_control = list(maxit = 50, tol = 1e-05, step_halving_maxit = 20, trace = FALSE)
 )
 }
 \arguments{
