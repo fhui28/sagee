@@ -20,7 +20,7 @@ GEEfn(
   fix_alpha = FALSE,
   se = TRUE,
   return_vcov = FALSE,
-  control = list(maxit = 50, tol = 1e-05, step_halving_maxit = 20, trace = FALSE)
+  control = list(maxit = 50, tol = 1e-05, step_halving_maxit = 15, trace = FALSE)
 )
 }
 \arguments{
