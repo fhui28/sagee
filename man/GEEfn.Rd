@@ -13,13 +13,14 @@ GEEfn(
   penalty_offset = NULL,
   weights = rep(1, ncol(y)),
   workingcorrelation,
+  Rinv = NULL,
   family = binomial(),
   start_alpha = NULL,
   start_beta = NULL,
   fix_alpha = FALSE,
   se = TRUE,
   return_vcov = FALSE,
-  control = list(maxit = 50, tol = 1e-05, step_halving_maxit = 30, trace = FALSE)
+  control = list(maxit = 50, tol = 1e-05, step_halving_maxit = 20, trace = FALSE)
 )
 }
 \arguments{
@@ -37,7 +38,9 @@ GEEfn(
 
 \item{weights}{A numeric vector of positive weights with length equal to \code{ncol(y)}.}
 
-\item{workingcorrelation}{A symmetric, positive-definite numeric matrix describing the working correlation among rows within each response column, with \code{nrow(y)} rows and columns.}
+\item{workingcorrelation}{A symmetric, positive-definite numeric matrix describing the working correlation among rows within each response column, with \code{nrow(y)} rows and columns. Not this \emph{must} be supplied even if the proceeding argument \code{Rinv} is supplied, as the latter is used only for computational efficiency.}
+
+\item{Rinv}{Optional inverse of \code{workingcorrelation}. If supplied, then it is used directly instead and \code{workingcorrelation} is not ignored.}
 
 \item{family}{A \code{family} object describing the assumed link function and marginal mean-variance relationship. Currently supported families include Gaussian, binary, Poisson, gamma, inverse Gaussian, along with the negative binomial distribution with a log link function courtesy of the custom \code{\link[=nb2]{nb2()}} function, and the Tweedie distribution with a log link function courtesy of the custom \code{\link[=tweedielogfam]{tweedielogfam()}} function.}
 
