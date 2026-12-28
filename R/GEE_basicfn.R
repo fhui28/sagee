@@ -664,12 +664,18 @@ GEEfn <- function(y,
                 }
             
             if(trial$Q <= Q_old) {
-                #accepted <- TRUE
+                accepted <- TRUE
                 break;
                 }
             step_factor <- 0.5 * step_factor
             }
         
+        #'  No step size worked, so stay at the current coefficients and stop
+        if(!accepted) { 
+            new_theta_try <- cw_theta
+            trial <- current
+            }
+
         new_theta <- new_theta_try
         if(fix_alpha)
             new_theta[1:p_shared] <- as.vector(start_alpha)
@@ -733,12 +739,12 @@ GEEfn <- function(y,
         if(!is.null(trial) && !inherits(trial, "try-error") && identical(new_disp_param, cw_disp_param) && identical(new_pow_param, cw_pow_param))
             current <- trial
         
-        
+    
         err <- sum(abs(new_theta[convergence_indices] - cw_theta[convergence_indices])) / sum(abs(cw_theta[convergence_indices]) + 1e-5) ## Relative change in regression coefficients
         if(control$trace)
             message("GEE iteration: ", k, "\t Relative change in regression coefficients: ", round(err, 4))
         if(err < control$tol) {
-            converged <- TRUE
+            converged <- (accepted || Q_old < 1e-6) # Either the last step reduced Q or no step reduced Q but it was already essentially zero anyway
             break;
             }
         }
