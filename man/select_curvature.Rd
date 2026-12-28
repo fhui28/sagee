@@ -20,6 +20,7 @@ A list containing the following elements (not necessarily in order):
 \item \code{selected_num_archetypes} The selected number of archetypes.
 \item \code{selected_fit} The fitted SAGEE model corresponding to the selected number of archetypes.
 \item \code{selection_table} A data frame summarizing the results, including the number of archetypes, pseudo-log-likelihood, criterion, improvement, and curvature ratio.
+\item \code{criterion_perspecies} A vector of the pseudo-log-likelihood values per species for each candidate number of archetypes.
 }
 }
 \description{

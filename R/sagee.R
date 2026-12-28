@@ -67,6 +67,7 @@
 #'   \item \code{species_groupings} Estimated species allocations to archetypes.
 #'   \item \code{archetype_sizes} A vector of the number of species assigned to each archetype.
 #'   \item \code{pseudo_logLik} The Pearson residual pseudo-log-likelihood of the fitted SAGEE, evaluated at the estimated parameters and species groupings.
+#'   \item \code{pseudo_logLik_perspecies} A vector of the pseudo-log-likelihood contributions for each species.
 #'   \item \code{working_correlation} If `working_correlation_control$common = TRUE`, then a single estimated working correlation matrix with `nrow(y)` rows and columns. If `working_correlation_control$common = FALSE`, then a list of length `num_archetypes`, where each element is an estimated working correlation matrix with `nrow(y)` rows and columns.
 #'   \item \code{working_correlation_params} The estimated parameters defining the working correlation structure in the case where `cor_type = "matern"` or `cor_type = "NNGP"`. If `working_correlation_control$common = TRUE`, then it is a vector where the first element is the estimated spatial range parameter, and the second element is the estimated proportion of the marginal variance due to spatial correlation. A value closer to one indicates a stronger spatial correlation, while the limiting case of zero corresponds to a pure nugget effect. If `working_correlation_control$common = FALSE`, then it is a list of length `num_archetypes`, where each element is a 2-vector as described.
 #'   \item \code{se_species_coefficients} A matrix with `ncol(y)` columns, containing the model-based standard errors of the species-specific coefficients.
@@ -1184,8 +1185,11 @@ SAGEE <- function(y,
                 species_groupings = new_species_groupings,
                 archetype_sizes = stats::setNames(tabulate(new_species_groupings, nbins = num_archetypes), paste0("archetype", 1:num_archetypes)),
                 pseudo_logLik = pseudologLik,
+                pseudo_loglik_perspecies = as.vector(-0.5 * QQ[cbind(1:num_species, new_species_groupings)]),
                 working_correlation = working_cor,
                 working_correlation_params = new_working_cor_params)
+    names(out$pseudo_loglik_perspecies) <- colnames(y)
+    
 
     #' ## Standard errors
     out$se_species_coefficients <- matrix(NA, nrow = p_specific, ncol = num_species)

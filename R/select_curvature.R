@@ -26,6 +26,7 @@
 #'   \item \code{selected_num_archetypes} The selected number of archetypes.
 #'   \item \code{selected_fit} The fitted SAGEE model corresponding to the selected number of archetypes.
 #'   \item \code{selection_table} A data frame summarizing the results, including the number of archetypes, pseudo-log-likelihood, criterion, improvement, and curvature ratio.
+#'   \item \code{criterion_perspecies} A vector of the pseudo-log-likelihood values per species for each candidate number of archetypes.
 #' }
 #'
 #'
@@ -77,6 +78,7 @@ select_curvature <- function(...,
 
     #' ## Calculate the criterion
     criterion <- sapply(fits, function(x) { -2 * x$pseudo_logLik })
+    criterion_perspecies <- sapply(fits, function(x) { -2 * x$pseudo_logLik_perspecies })
     improvement <- -diff(criterion)
     names(improvement) <- paste0(candidate_archetypes[-length(candidate_archetypes)], "_to_", candidate_archetypes[-1])
     curvature <- improvement[-length(improvement)] / improvement[-1]
@@ -107,6 +109,7 @@ select_curvature <- function(...,
     out <- list(call = match.call(),
                 selected_num_archetypes = selected_num_archetypes,
                 selected_fit = selected_fit,
-                selection_table = selection_table)
+                selection_table = selection_table,
+                criterion_perspecies = criterion_perspecies)
     return(out)
     }
