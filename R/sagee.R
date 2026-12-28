@@ -580,7 +580,7 @@ SAGEE <- function(y,
     rm(all_alpha, Xmat_initial, i)
 
 
-    .get_working_cor <- function(working_cor,
+    .get_working_matrix <- function(working_cor,
                                  archetype,
                                  common) {
         if(common)
@@ -600,14 +600,25 @@ SAGEE <- function(y,
         return(foreach(R = working_cor) %dopar% chol(R))
         }
     
-    .whitened_ss <- function(x, archetype) { #' Quadratic form plus log-determinant contribution, for each column of x
+    #' Inverse of the working correlation, so that GEEfn does not have to recalculate it in every call
+    .compute_working_inverse <- function(working_chol) { 
+        if(is.null(working_chol))
+            return(NULL)
+        if(working_correlation_control$common)
+            return(chol2inv(working_chol))
+        return(lapply(working_chol, chol2inv))
+        }
+    
+    #' Quadratic form plus log-determinant contribution, for each column of x
+    .whitened_ss <- function(x, archetype) { 
         if(is.null(working_chol))
             return(colSums(x^2))
-        cw_chol <- .get_working_cor(working_cor = working_chol, archetype = archetype, common = working_correlation_control$common)
+        cw_chol <- .get_working_matrix(working_cor = working_chol, archetype = archetype, common = working_correlation_control$common)
         return(colSums(backsolve(cw_chol, x, transpose = TRUE)^2) + 2 * sum(log(diag(cw_chol))))
         }    
     
     working_chol <- .compute_working_chol(working_cor)
+    working_inverse <- .compute_working_inverse(working_chol)
     correlation_is_fixed <- working_correlation_control$cor_type %in% c("independence", "supplied")
     
     # Record the previous species groupings, so that refits can be skipped when the correlation is fixed and membership is unchanged
@@ -642,9 +653,12 @@ SAGEE <- function(y,
                                         start_beta = if(k > 1 || !is.null(start_beta)) cw_beta[, Ind, drop = FALSE] else NULL,
                                         family = family,
                                         weights = weights[Ind],
-                                        workingcorrelation = .get_working_cor(working_cor = working_cor,
+                                        workingcorrelation = .get_working_matrix(working_cor = working_cor,
                                                                               archetype = j,
                                                                               common = working_correlation_control$common),
+                                        Rinv = if(is.null(working_inverse)) NULL else .get_working_matrix(working_cor = working_inverse, 
+                                                                                                       archetype = j, 
+                                                                                                       common = working_correlation_control$common),
                                         se = FALSE,
                                         control = GEE_control), 
                                   silent = TRUE)
@@ -656,9 +670,12 @@ SAGEE <- function(y,
                                         Xmat_beta = Xmat_beta,
                                         family = family,
                                         weights = weights[Ind],
-                                        workingcorrelation = .get_working_cor(working_cor = working_cor,
+                                        workingcorrelation = .get_working_matrix(working_cor = working_cor,
                                                                               archetype = j,
                                                                               common = working_correlation_control$common),
+                                        Rinv = if(is.null(working_inverse)) NULL else .get_working_matrix(working_cor = working_inverse, 
+                                                                                                       archetype = j, 
+                                                                                                       common = working_correlation_control$common),
                                         se = FALSE,
                                         control = GEE_control)
                     }
@@ -673,7 +690,7 @@ SAGEE <- function(y,
             update_results <- lapply(1:num_archetypes, update_beta_dispersion_fn)
         if(!is.null(num_cores))
             update_results <- foreach(j = 1:num_archetypes,
-                                      .export = c(".get_working_cor",
+                                      .export = c(".get_working_matrix",
                                                   "GEEfn",
                                                   "cw_species_groupings",
                                                   "y",
@@ -944,8 +961,10 @@ SAGEE <- function(y,
         ##---------------------------------
         #' ## Update grouping assignment -- using max of pseudo-likelihood of the Pearson residuals, and moves species only if it exceeds a threshold. This goes beyond the standard quadratic form of Ito and Sugasawa (2022) as it also accounts for differences in the marginal variance of each species.
         ##---------------------------------
-        if(!correlation_is_fixed)
+        if(!correlation_is_fixed) {
             working_chol <- .compute_working_chol(working_cor)
+            working_inverse <- .compute_working_inverse(working_chol)
+            }        
         
         update_group_assignment_fn <- function(j) {
             #' Reestimate the species-specific parameters under the candidate, holding the archetypal coefficients fixed
@@ -973,7 +992,7 @@ SAGEE <- function(y,
         if(!is.null(num_cores))
             QQ <- foreach(j = 1:num_archetypes,
                           .combine = "cbind",
-                          .export = c(".get_working_cor",
+                          .export = c(".get_working_matrix",
                                       "y",
                                       "Xmat_alpha",
                                       "Xmat_beta",
@@ -1044,9 +1063,10 @@ SAGEE <- function(y,
                                 start_alpha = new_alpha[j, ],
                                 start_beta = new_beta[, Ind, drop = FALSE],
                                 weights = weights[Ind],
-                                workingcorrelation = .get_working_cor(working_cor = working_cor,
+                                workingcorrelation = .get_working_matrix(working_cor = working_cor,
                                                                       archetype = j,
                                                                       common = working_correlation_control$common),
+                                Rinv = if(is.null(working_inverse)) NULL else .get_working_matrix(working_cor = working_inverse, archetype = j, common = working_correlation_control$common),
                                 se = TRUE,
                                 return_vcov = TRUE,
                                 control = GEE_control)
@@ -1060,7 +1080,7 @@ SAGEE <- function(y,
         final_results <- lapply(1:num_archetypes, update_beta_dispersion_fn)
     if(!is.null(num_cores))
         final_results <- foreach(j = 1:num_archetypes,
-                                 .export = c(".get_working_cor",
+                                 .export = c(".get_working_matrix",
                                              "GEEfn",
                                              "new_species_groupings",
                                              "y",
@@ -1116,7 +1136,7 @@ SAGEE <- function(y,
     if(!is.null(num_cores))
         QQ <- foreach(j = 1:num_archetypes,
                       .combine = "cbind",
-                      .export = c(".get_working_cor",
+                      .export = c(".get_working_matrix",
                                   "y",
                                   "Xmat_alpha",
                                   "Xmat_beta",
