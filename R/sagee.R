@@ -340,7 +340,7 @@ SAGEE <- function(y,
                                                      common = TRUE),
                   num_cores = NULL,
                   control = list(maxit = 50, tol = 1e-5, grouping_tol = 1e-2, trace = FALSE),
-                  GEE_control = list(maxit = 50, tol = 1e-5, step_halving_maxit = 30, trace = FALSE)) {
+                  GEE_control = list(maxit = 50, tol = 1e-5, step_halving_maxit = 15, trace = FALSE)) {
 
     ##---------------------------------
     #' # Initial set up
@@ -453,6 +453,7 @@ SAGEE <- function(y,
     control_defaults <- list(maxit = 50, tol = 1e-5, grouping_tol = 1e-2, trace = FALSE)
     control <- utils::modifyList(control_defaults, control)
 
+    
     ##---------------------------------
     #' ## Initial fit and starting values
     ##---------------------------------
