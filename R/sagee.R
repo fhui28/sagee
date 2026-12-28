@@ -597,7 +597,7 @@ SAGEE <- function(y,
             return(chol(working_cor))
         if(is.null(num_cores))
             return(lapply(working_cor, chol))
-        return(foreach(R = working_cor) %dopar% chol(R))
+        return(foreach(j = working_cor) %dopar% chol(j))
         }
     
     #' Inverse of the working correlation, so that GEEfn does not have to recalculate it in every call
