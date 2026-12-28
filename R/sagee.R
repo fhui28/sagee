@@ -1185,7 +1185,7 @@ SAGEE <- function(y,
                 species_groupings = new_species_groupings,
                 archetype_sizes = stats::setNames(tabulate(new_species_groupings, nbins = num_archetypes), paste0("archetype", 1:num_archetypes)),
                 pseudo_logLik = pseudologLik,
-                pseudo_loglik_perspecies = as.vector(-0.5 * QQ[cbind(1:num_species, new_species_groupings)]),
+                pseudo_logLik_perspecies = as.vector(-0.5 * QQ[cbind(1:num_species, new_species_groupings)]),
                 working_correlation = working_cor,
                 working_correlation_params = new_working_cor_params)
     names(out$pseudo_loglik_perspecies) <- colnames(y)
