@@ -340,7 +340,7 @@ SAGEE <- function(y,
                                                      common = TRUE),
                   num_cores = NULL,
                   control = list(maxit = 50, tol = 1e-5, grouping_tol = 1e-2, trace = FALSE),
-                  GEE_control = list(maxit = 50, tol = 1e-5, step_halving_maxit = 25, trace = FALSE)) {
+                  GEE_control = list(maxit = 50, tol = 1e-5, step_halving_maxit = 20, trace = FALSE)) {
 
     ##---------------------------------
     #' # Initial set up
@@ -1024,8 +1024,7 @@ SAGEE <- function(y,
         if(any(new_archetype_sizes == 0))
             stop("One or more archetypes became empty during species reassignment. Please try fewer archetypes, different starting values, a larger control$grouping_tol, etc...")
 
-        message("Reassigned species: ", paste(species_to_switch, collapse = ", "))
-        #message("Relative improvement gaps: ", paste(signif(relative_improvement[species_to_switch], 4), collapse = ", "))
+        # message("Reassigned species: ", paste(species_to_switch, collapse = ", "))
 
         pseudologLik <- -0.5 * sum(QQ[cbind(1:num_species, new_species_groupings)])
         rm(QQ, cw_QQ, candidate_QQ, relative_improvement, species_to_switch, update_group_assignment_fn)
