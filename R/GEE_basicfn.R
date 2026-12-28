@@ -646,7 +646,8 @@ GEEfn <- function(y,
             
         #' ## Update coefficients
         #' STEP HALVING: theta_try = theta + step_size * Delta, where step_size = 1, 1/2, 1/4, ... Accept when Q(theta_try) <= Q(theta)
-        current <- selected_inner_fn(theta = cw_theta, disp_param = cw_disp_param, pow_param = cw_pow_param)
+        if(is.null(current))
+            current <- selected_inner_fn(theta = cw_theta, disp_param = cw_disp_param, pow_param = cw_pow_param)
         Q_old <- current$Q
         delta <- current$delta
 
@@ -726,6 +727,13 @@ GEEfn <- function(y,
         if(!fix_alpha)
             convergence_indices <- 1:p_total
 
+        
+        #' Save the information from the current iteration to use in the next iteration. This is used to avoid recomputing the score and sensitivity matrices when it is used in the next iteration...
+        current <- NULL
+        if(!is.null(trial) && !inherits(trial, "try-error") && identical(new_disp_param, cw_disp_param) && identical(new_pow_param, cw_pow_param))
+            current <- trial
+        
+        
         err <- sum(abs(new_theta[convergence_indices] - cw_theta[convergence_indices])) / sum(abs(cw_theta[convergence_indices]) + 1e-5) ## Relative change in regression coefficients
         if(control$trace)
             message("GEE iteration: ", k, "\t Relative change in regression coefficients: ", round(err, 4))
@@ -735,6 +743,7 @@ GEEfn <- function(y,
             }
         }
 
+    
     ##---------------------------------
     #' # Wrap up
     ##---------------------------------
@@ -755,7 +764,6 @@ GEEfn <- function(y,
             }
         rm(idx_r)
         }
-
 
     out$linear_predictor <- new_linear_predictor
     out$fitted_values <- family$linkinv(out$linear_predictor)
