@@ -19,9 +19,9 @@
 #' @param data A data frame containing the variables referenced by `Xalpha_formula` and `Xbeta_formula`.
 #' @param family A `family` object describing the assumed link function and marginal mean-variance relationship. Currently supported families include Gaussian, binary, Poisson, gamma, inverse Gaussian, along with the negative binomial distribution with a log link function courtesy of the custom [nb2()] function, and the Tweedie distribution with a log link function courtesy of the custom [tweedielogfam()] function.
 #' @param num_archetypes A positive integer specifying the number of species archetypes to fit.
-#' @param start_alpha An optional matrix of starting values for the archetypal coefficients, with `num_archetypes` rows and the number of columns induced by `Xalpha_formula` in `data`. This can not be combined with `start_groupings`.
-#' @param start_beta An optional matrix of starting values for the species-specific coefficients, with the number of rows induced by `Xbeta_formula` in `data` and `ncol(y)` columns.
-#' @param start_groupings An optional vector of length `ncol(y)` containing the starting allocation of species to archetypes, with the archetypes labelled as `1:num_archetypes`. If supplied, then this is used instead of constructing a starting allocation from the separate regression models fitted to each species. This can not be combined with `start_alpha`.
+#' @param start_alpha An optional matrix of starting values for the archetypal coefficients, with `num_archetypes` rows and the number of columns induced by `Xalpha_formula` in `data`. Must be supplied in conjunction with `start_beta`. Can not be combined with `start_groupings`.
+#' @param start_beta An optional matrix of starting values for the species-specific coefficients, with the number of rows induced by `Xbeta_formula` in `data` and `ncol(y)` columns. Must be supplied in conjunction with `start_alpha`. Can not be combined with `start_groupings`.
+#' @param start_groupings An optional vector of length `ncol(y)` containing the starting allocation of species to archetypes, with the archetypes labelled as `1:num_archetypes`. If supplied, then this is used instead of constructing a starting allocation from the separate regression models fitted to each species. This can not be combined with `start_alpha` and `start_beta`.
 #' @param working_correlation_control Working correlation structure among the rows of `y` within each species. A named list with the following components:
 #' \itemize{
 #'  \item \code{cor_type} A character string specifying the type of working correlation structure. Currently available options are `"independence"`, `"matern"`, `"NNGP"`, and `"supplied"`.
@@ -416,12 +416,14 @@ SAGEE <- function(y,
         stop("num_archetypes must be smaller than the number of columns in y.")
     
     if(!is.null(start_groupings)) {
-        if(!is.null(start_alpha))
-            stop("start_groupings and start_alpha can not both be supplied.")
+        if(!is.null(start_alpha) || !is.null(start_beta))
+            stop("start_groupings can not be combined with start_alpha and start_beta.")
         start_groupings <- as.integer(as.vector(start_groupings))
         if(length(start_groupings) != num_species || !identical(sort(unique(start_groupings)), 1:num_archetypes))
             stop("start_groupings must have length ncol(y), and contain all of the labels 1:num_archetypes.")
         }
+    if(is.null(start_alpha) != is.null(start_beta))
+        stop("start_alpha and start_beta must be supplied together.")
     
     # if(!is.numeric(weights) || length(weights) != num_species || any(!is.finite(weights)) || any(weights <= 0))
     #     stop("weights must be a numeric vector of length ncol(y) and contain only positive values.")

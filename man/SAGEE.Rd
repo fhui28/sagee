@@ -35,11 +35,11 @@ SAGEE(
 
 \item{num_archetypes}{A positive integer specifying the number of species archetypes to fit.}
 
-\item{start_alpha}{An optional matrix of starting values for the archetypal coefficients, with \code{num_archetypes} rows and the number of columns induced by \code{Xalpha_formula} in \code{data}. This can not be combined with \code{start_groupings}.}
+\item{start_alpha}{An optional matrix of starting values for the archetypal coefficients, with \code{num_archetypes} rows and the number of columns induced by \code{Xalpha_formula} in \code{data}. Must be supplied in conjunction with \code{start_beta}. Can not be combined with \code{start_groupings}.}
 
-\item{start_beta}{An optional matrix of starting values for the species-specific coefficients, with the number of rows induced by \code{Xbeta_formula} in \code{data} and \code{ncol(y)} columns.}
+\item{start_beta}{An optional matrix of starting values for the species-specific coefficients, with the number of rows induced by \code{Xbeta_formula} in \code{data} and \code{ncol(y)} columns. Must be supplied in conjunction with \code{start_alpha}. Can not be combined with \code{start_groupings}.}
 
-\item{start_groupings}{An optional vector of length \code{ncol(y)} containing the starting allocation of species to archetypes, with the archetypes labelled as \code{1:num_archetypes}. If supplied, then this is used instead of constructing a starting allocation from the separate regression models fitted to each species. This can not be combined with \code{start_alpha}.}
+\item{start_groupings}{An optional vector of length \code{ncol(y)} containing the starting allocation of species to archetypes, with the archetypes labelled as \code{1:num_archetypes}. If supplied, then this is used instead of constructing a starting allocation from the separate regression models fitted to each species. This can not be combined with \code{start_alpha} and \code{start_beta}.}
 
 \item{working_correlation_control}{Working correlation structure among the rows of \code{y} within each species. A named list with the following components:
 \itemize{
