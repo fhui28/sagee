@@ -1188,7 +1188,7 @@ SAGEE <- function(y,
                 pseudo_logLik_perspecies = as.vector(-0.5 * QQ[cbind(1:num_species, new_species_groupings)]),
                 working_correlation = working_cor,
                 working_correlation_params = new_working_cor_params)
-    names(out$pseudo_loglik_perspecies) <- colnames(y)
+    names(out$pseudo_logLik_perspecies) <- colnames(y)
     
 
     #' ## Standard errors
