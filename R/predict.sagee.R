@@ -27,7 +27,7 @@
 #' }
 #' where \eqn{r_{i,curr}} denote the Pearson residuals of species i, \eqn{R_{curr,curr}} is the working correlation matrix for current (training) data only, \eqn{R_{curr,new}} is the working cross-correlation matrix between current and new sites, and \eqn{A_{i,new}} is the diagonal matrix of marginal variances for species i at the new sites. Adjusted GEE predictions are available for all cases except `object$working_correlation_control$cor_type = "supplied"`. Of course if `cor_type = "independence"` then the cross-correlations are zero and the adjusted and standard GEE predictions coincide.
 #'
-#' Uncertainty (Wald-type) intervals for standard and adjusted GEE predictions are also provided, and we refer to Hui, Muller and Welsh (2025) for details on the construction of the adjusted GEE intervals. If an adjusted GEE prediction falls outside the valid range of the mean, then it is reverted to the standard GEE prediction. Moreover, for all uncertainty intervals, truncation is applied to the limits as appropriate to ensure they stay within the range of the response.
+#' Uncertainty (Wald-type) intervals for standard and adjusted GEE predictions are also provided, and we refer to Hui, Muller and Welsh (2025) for details on the construction of the adjusted GEE intervals. Note adjusted GEE predictions are truncated to stay within the valid range of the mean, e.g., for binary responses, they are truncated to lie between 0.001 and 0.999. Moreover, the intervals are based on adjusted predictions before truncation, after which truncation is also applied to the limits as appropriate to ensure they stay within the range of the response.
 #'
 #' Note the archetype assignments are treated as fixed, so uncertainty in the species groupings is not accounted for.
 #'
@@ -431,9 +431,14 @@ predict.sagee <- function(object,
     for(i in 1:num_species) {
         rootA_new <- sqrt(var_new[, i])
         make_adjusted_pred <- mu_new[, i] + rootA_new * as.vector(crossprod(kriging_list[[map_correlation_index[i]]]$krig_weights, object$pearson_residuals[, i]))
-        check_issues <-  sapply(make_adjusted_pred, object$family$validmu)
-        make_adjusted_pred[!check_issues] <- mu_new[,i][!check_issues]
-        adjusted_mu_new[, i] <- make_adjusted_pred
+        untruncated_pred <- make_adjusted_pred # Needed to center the intervals
+        if(object$family$family[1] == "binomial")
+            make_adjusted_pred <- pmin(pmax(make_adjusted_pred, 0.001), 0.999)
+        if(object$family$family[1] %in% c("Gamma", "poisson", "inverse.gaussian", "negative_binomial", "tweedie"))
+            make_adjusted_pred <- pmax(make_adjusted_pred, 0.001)
+        # check_issues <-  sapply(make_adjusted_pred, object$family$validmu)
+        # make_adjusted_pred[!check_issues] <- mu_new[,i][!check_issues]
+        # adjusted_mu_new[, i] <- make_adjusted_pred
 
         if(intervals) {
             T1 <- var_new[, i] # Diagonal of A_new^{1/2} R_{new,new} A_new^{1/2}, noting diag(R_new,new) = 1
@@ -445,20 +450,22 @@ predict.sagee <- function(object,
             T3 <- rowSums((Q %*% species_vcov[[i]]) * Q) # Diagonal of Q S Q^T
 
             root_MSEP <- sqrt(pmax(T1 - T2 + T3, 0))
-            UI <- cbind(as.vector(make_adjusted_pred + get_alpha[1] * root_MSEP),
-                        as.vector(make_adjusted_pred + get_alpha[2] * root_MSEP))
+            UI <- cbind(as.vector(untruncated_pred + get_alpha[1] * root_MSEP),
+                        as.vector(untruncated_pred + get_alpha[2] * root_MSEP))
             if(object$family$family[1] %in% c("Gamma", "poisson", "binomial", "inverse.gaussian", "negative_binomial", "tweedie"))
                 UI[UI[,1] < 0, 1] <- 0
             if(object$family$family[1] == "binomial")
                 UI[UI[,2] > 1, 2] <- 1
-
+            UI[,1] <- pmin(UI[,1], make_adjusted_pred)
+            UI[,2] <- pmax(UI[,2], make_adjusted_pred)
+            
             intervals_adjusted_lower[, i] <- UI[,1]
             intervals_adjusted_upper[, i] <- UI[,2]
 
             rm(T1, T2, D_curr_scaled, Q, T3, root_MSEP, UI)
             }
 
-        rm(rootA_new, make_adjusted_pred, check_issues)
+        rm(rootA_new, make_adjusted_pred)
         }
 
 
