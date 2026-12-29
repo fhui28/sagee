@@ -19,8 +19,9 @@
 #' @param data A data frame containing the variables referenced by `Xalpha_formula` and `Xbeta_formula`.
 #' @param family A `family` object describing the assumed link function and marginal mean-variance relationship. Currently supported families include Gaussian, binary, Poisson, gamma, inverse Gaussian, along with the negative binomial distribution with a log link function courtesy of the custom [nb2()] function, and the Tweedie distribution with a log link function courtesy of the custom [tweedielogfam()] function.
 #' @param num_archetypes A positive integer specifying the number of species archetypes to fit.
-#' @param start_alpha An optional matrix of starting values for the archetypal coefficients, with `num_archetypes` rows and the number of columns induced by `Xalpha_formula` in `data`.
+#' @param start_alpha An optional matrix of starting values for the archetypal coefficients, with `num_archetypes` rows and the number of columns induced by `Xalpha_formula` in `data`. This can not be combined with `start_groupings`.
 #' @param start_beta An optional matrix of starting values for the species-specific coefficients, with the number of rows induced by `Xbeta_formula` in `data` and `ncol(y)` columns.
+#' @param start_groupings An optional vector of length `ncol(y)` containing the starting allocation of species to archetypes, with the archetypes labelled as `1:num_archetypes`. If supplied, then this is used instead of constructing a starting allocation from the separate regression models fitted to each species. This can not be combined with `start_alpha`.
 #' @param working_correlation_control Working correlation structure among the rows of `y` within each species. A named list with the following components:
 #' \itemize{
 #'  \item \code{cor_type} A character string specifying the type of working correlation structure. Currently available options are `"independence"`, `"matern"`, `"NNGP"`, and `"supplied"`.
@@ -68,6 +69,8 @@
 #'   \item \code{archetype_sizes} A vector of the number of species assigned to each archetype.
 #'   \item \code{pseudo_logLik} The Pearson residual pseudo-log-likelihood of the fitted SAGEE, evaluated at the estimated parameters and species groupings.
 #'   \item \code{pseudo_logLik_perspecies} A vector of the pseudo-log-likelihood contributions for each species.
+#'   \item \code{start_groupings} The starting allocation of species to archetypes. As per the input argument if supplied, otherwise the allocation constructed from the separate regression models fitted to each species.
+#'   \item \code{species_specific_alpha} A matrix with `ncol(y)` rows, containing the coefficients from the separate regression models fitted to each species when constructing starting values. Equal to `NULL` if `start_groupings` was supplied, as these models are then not fitted.
 #'   \item \code{working_correlation} If `working_correlation_control$common = TRUE`, then a single estimated working correlation matrix with `nrow(y)` rows and columns. If `working_correlation_control$common = FALSE`, then a list of length `num_archetypes`, where each element is an estimated working correlation matrix with `nrow(y)` rows and columns.
 #'   \item \code{working_correlation_params} The estimated parameters defining the working correlation structure in the case where `cor_type = "matern"` or `cor_type = "NNGP"`. If `working_correlation_control$common = TRUE`, then it is a vector where the first element is the estimated spatial range parameter, and the second element is the estimated proportion of the marginal variance due to spatial correlation. A value closer to one indicates a stronger spatial correlation, while the limiting case of zero corresponds to a pure nugget effect. If `working_correlation_control$common = FALSE`, then it is a list of length `num_archetypes`, where each element is a 2-vector as described.
 #'   \item \code{se_species_coefficients} A matrix with `ncol(y)` columns, containing the model-based standard errors of the species-specific coefficients.
@@ -318,7 +321,7 @@
 #' @importFrom GpGp order_maxmin find_ordered_nn vecchia_Linv
 #' @importFrom mgcv gam nb tw
 #' @importFrom Matrix Diagonal sparseMatrix
-#' @importFrom stats coef glm kmeans model.matrix optim median dist cov2cor nlminb
+#' @importFrom stats coef glm kmeans model.matrix optim median dist cov2cor nlminb setNames
 #' @importFrom utils modifyList
 #' @importFrom doParallel registerDoParallel
 #' @importFrom foreach foreach %dopar%
@@ -333,6 +336,7 @@ SAGEE <- function(y,
                   num_archetypes,
                   start_alpha = NULL,
                   start_beta = NULL,
+                  start_groupings = NULL,
                   working_correlation_control = list(cor_type = "independence",
                                                      supply_correlation = NULL,
                                                      matern_smoothness = 0.5,
@@ -410,6 +414,14 @@ SAGEE <- function(y,
     num_archetypes <- as.integer(num_archetypes)
     if(num_archetypes > 1 && num_archetypes >= num_species)
         stop("num_archetypes must be smaller than the number of columns in y.")
+    
+    if(!is.null(start_groupings)) {
+        if(!is.null(start_alpha))
+            stop("start_groupings and start_alpha can not both be supplied.")
+        start_groupings <- as.integer(as.vector(start_groupings))
+        if(length(start_groupings) != num_species || !identical(sort(unique(start_groupings)), 1:num_archetypes))
+            stop("start_groupings must have length ncol(y), and contain all of the labels 1:num_archetypes.")
+        }
     
     # if(!is.numeric(weights) || length(weights) != num_species || any(!is.finite(weights)) || any(weights <= 0))
     #     stop("weights must be a numeric vector of length ncol(y) and contain only positive values.")
@@ -543,42 +555,57 @@ SAGEE <- function(y,
                     power_param = power_param))
         }
     
-    if(is.null(num_cores))
-        start_results <- lapply(1:num_species, .start_fit_fn)
-    if(!is.null(num_cores))
-        start_results <- foreach(i = 1:num_species,
-                                 .export = c("y",
-                                             "Xmat_initial",
-                                             "family"),
-                                 .errorhandling = "stop",
-                                 .packages = c("mgcv")) %dopar% .start_fit_fn(i)
     
-    for(i in 1:num_species) {
-        all_alpha[i,] <- start_results[[i]]$coefficients[1:p_shared]
-        new_beta[,i] <- start_results[[i]]$coefficients[p_shared + 1:p_specific]
-        new_disp_param[i] <- start_results[[i]]$disp_param
-        new_power_param[i] <- start_results[[i]]$power_param
+    species_specific_alpha <- NULL
+    if(is.null(start_groupings)) {
+        if(is.null(num_cores))
+            start_results <- lapply(1:num_species, .start_fit_fn)
+        if(!is.null(num_cores))
+            start_results <- foreach(i = 1:num_species,
+                                     .export = c("y",
+                                                 "Xmat_initial",
+                                                 "family"),
+                                     .errorhandling = "stop",
+                                     .packages = c("mgcv")) %dopar% .start_fit_fn(i)
+        
+        for(i in 1:num_species) {
+            all_alpha[i,] <- start_results[[i]]$coefficients[1:p_shared]
+            new_beta[,i] <- start_results[[i]]$coefficients[p_shared + 1:p_specific]
+            new_disp_param[i] <- start_results[[i]]$disp_param
+            new_power_param[i] <- start_results[[i]]$power_param
+            }
+        
+        if(is.null(start_alpha)) {
+            start_fit <- stats::kmeans(all_alpha, centers = num_archetypes, nstart = 50)
+            new_species_groupings <- start_fit$cluster
+            new_alpha <- start_fit$centers
+            }
+        if(!is.null(start_alpha)) {
+            start_alpha <- as.matrix(start_alpha)
+            if(nrow(start_alpha) != num_archetypes || ncol(start_alpha) != p_shared)
+                stop("start_alpha must be a ", num_archetypes, " x ", p_shared, " matrix (archetypes by columns of the Xalpha design matrix).")
+            new_alpha <- start_alpha
+            new_species_groupings <- apply(all_alpha, 1, function(x) which.min(colSums((t(new_alpha) - x)^2)))
+            }
+        
+        species_specific_alpha <- all_alpha
+        dimnames(species_specific_alpha) <- list(colnames(y), colnames(Xmat_alpha))
         }
-
-    if(is.null(start_alpha)) {
-        start_fit <- stats::kmeans(all_alpha, centers = num_archetypes, nstart = 50)
-        new_species_groupings <- start_fit$cluster
-        new_alpha <- start_fit$centers
-        }
-     if(!is.null(start_alpha)) {
-         start_alpha <- as.matrix(start_alpha)
-         if(nrow(start_alpha) != num_archetypes || ncol(start_alpha) != p_shared)
-             stop("start_alpha must be a ", num_archetypes, " x ", p_shared, " matrix (archetypes by columns of the Xalpha design matrix).")
-         new_alpha <- start_alpha
-         new_species_groupings <- apply(all_alpha, 1, function(x) which.min(colSums((t(new_alpha) - x)^2)))
-        }
+    if(!is.null(start_groupings)) {
+        new_species_groupings <- start_groupings
+        new_alpha <- matrix(0, nrow = num_archetypes, ncol = p_shared) # Note these are only placeholders, as the first GEE fits do not use them
+        new_beta <- matrix(0, nrow = p_specific, ncol = num_species) # Note these are only placeholders, as the first GEE fits do not use them
+        }    
+    start_groupings <- stats::setNames(as.vector(new_species_groupings), colnames(y))
+    
+    
     if(!is.null(start_beta)) {
         start_beta <- as.matrix(start_beta)
         if(nrow(start_beta) != p_specific || ncol(start_beta) != num_species)
             stop("start_beta must be a ", p_specific, " x ", num_species, " matrix (columns of the Xbeta design matrix by species).")
         new_beta <- start_beta
         }
-    rm(all_alpha, Xmat_initial, i)
+    rm(all_alpha, Xmat_initial)
 
 
     .get_working_matrix <- function(working_cor,
@@ -1186,6 +1213,8 @@ SAGEE <- function(y,
                 archetype_sizes = stats::setNames(tabulate(new_species_groupings, nbins = num_archetypes), paste0("archetype", 1:num_archetypes)),
                 pseudo_logLik = pseudologLik,
                 pseudo_logLik_perspecies = as.vector(-0.5 * QQ[cbind(1:num_species, new_species_groupings)]),
+                start_groupings = start_groupings,
+                species_specific_alpha = species_specific_alpha,
                 working_correlation = working_cor,
                 working_correlation_params = new_working_cor_params)
     names(out$pseudo_logLik_perspecies) <- colnames(y)

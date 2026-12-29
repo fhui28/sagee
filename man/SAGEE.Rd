@@ -13,6 +13,7 @@ SAGEE(
   num_archetypes,
   start_alpha = NULL,
   start_beta = NULL,
+  start_groupings = NULL,
   working_correlation_control = list(cor_type = "independence", supply_correlation =
     NULL, matern_smoothness = 0.5, num_neighbors = 30, spatial_coords = NULL, common =
     TRUE),
@@ -34,9 +35,11 @@ SAGEE(
 
 \item{num_archetypes}{A positive integer specifying the number of species archetypes to fit.}
 
-\item{start_alpha}{An optional matrix of starting values for the archetypal coefficients, with \code{num_archetypes} rows and the number of columns induced by \code{Xalpha_formula} in \code{data}.}
+\item{start_alpha}{An optional matrix of starting values for the archetypal coefficients, with \code{num_archetypes} rows and the number of columns induced by \code{Xalpha_formula} in \code{data}. This can not be combined with \code{start_groupings}.}
 
 \item{start_beta}{An optional matrix of starting values for the species-specific coefficients, with the number of rows induced by \code{Xbeta_formula} in \code{data} and \code{ncol(y)} columns.}
+
+\item{start_groupings}{An optional vector of length \code{ncol(y)} containing the starting allocation of species to archetypes, with the archetypes labelled as \code{1:num_archetypes}. If supplied, then this is used instead of constructing a starting allocation from the separate regression models fitted to each species. This can not be combined with \code{start_alpha}.}
 
 \item{working_correlation_control}{Working correlation structure among the rows of \code{y} within each species. A named list with the following components:
 \itemize{
@@ -80,6 +83,8 @@ An object of class \code{"sagee"} containing the following components (not neces
 \item \code{archetype_sizes} A vector of the number of species assigned to each archetype.
 \item \code{pseudo_logLik} The Pearson residual pseudo-log-likelihood of the fitted SAGEE, evaluated at the estimated parameters and species groupings.
 \item \code{pseudo_logLik_perspecies} A vector of the pseudo-log-likelihood contributions for each species.
+\item \code{start_groupings} The starting allocation of species to archetypes. As per the input argument if supplied, otherwise the allocation constructed from the separate regression models fitted to each species.
+\item \code{species_specific_alpha} A matrix with \code{ncol(y)} rows, containing the coefficients from the separate regression models fitted to each species when constructing starting values. Equal to \code{NULL} if \code{start_groupings} was supplied, as these models are then not fitted.
 \item \code{working_correlation} If \code{working_correlation_control$common = TRUE}, then a single estimated working correlation matrix with \code{nrow(y)} rows and columns. If \code{working_correlation_control$common = FALSE}, then a list of length \code{num_archetypes}, where each element is an estimated working correlation matrix with \code{nrow(y)} rows and columns.
 \item \code{working_correlation_params} The estimated parameters defining the working correlation structure in the case where \code{cor_type = "matern"} or \code{cor_type = "NNGP"}. If \code{working_correlation_control$common = TRUE}, then it is a vector where the first element is the estimated spatial range parameter, and the second element is the estimated proportion of the marginal variance due to spatial correlation. A value closer to one indicates a stronger spatial correlation, while the limiting case of zero corresponds to a pure nugget effect. If \code{working_correlation_control$common = FALSE}, then it is a list of length \code{num_archetypes}, where each element is a 2-vector as described.
 \item \code{se_species_coefficients} A matrix with \code{ncol(y)} columns, containing the model-based standard errors of the species-specific coefficients.
