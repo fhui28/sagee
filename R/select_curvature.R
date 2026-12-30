@@ -21,7 +21,7 @@
 #' 
 #' For more complex data though, [SAGEE()] may converge to a poor local solution for some of the candidate values, and the curvature ratio can be very sensitive to this. Supplying a positive integer to `num_splitmerge` is one attempt to try and tackle this problem, in which case two "passes" are performed after the above initial fits:
 #' \enumerate{
-#'   \item A *forward* pass from the smallest to the largest values in `candidate_archetypes`, where a SAGEE with \eqn{g} archetypes is refitted using starting groupings obtained by splitting an archetype from the previous fit with \eqn{g-1} archetypes into two. Each split is based on applying k-means to the species-specific coefficients.
+#'   \item A *forward* pass from the smallest to the largest values in `candidate_archetypes`, where a SAGEE with \eqn{g} archetypes is refitted using starting groupings obtained by splitting an archetype from the previous fit with \eqn{g-1} archetypes into two. Each split is based on applying k-medoids to the species-specific coefficients.
 #'   \item A *backward* pass from the largest to the smallest values in `candidate_archetypes`, where SAGEE with \eqn{g} archetypes is refitted using starting groupings obtained by merging two of the archetypes in the fit with \eqn{g+1} archetypes. The pairs which are most similar, while accounting for their sizes, are tried first.
 #'   }
 #' In each of the passes, a refit replaces the existing fit only if it has a larger pseudo-log-likelihood. Needless to say, computationally the above can take much longer than the default, and (so) we recommend using it in conjunction with setting `cov_type = "independence"` in [SAGEE()]. But the hope is that it will lead to be a more stable and confident choice for the selected number of archetypes. 
@@ -51,6 +51,7 @@
 #' @author
 #' Francis K. C. Hui \email{fhui28@gmail.com}
 #'
+#' @importFrom cluster pam
 #' @importFrom utils combn
 #' @importFrom stats kmeans
 #' @export
@@ -117,7 +118,7 @@ select_curvature <- function(...,
             }
         
         #' ## Perform the split pass
-        #' Starting groupings obtained by splitting each of the largest archetypes in two. Ranks are used since the species-specific coefficients can be extreme e.g., due to separation with binary responses
+        #' Starting groupings obtained by splitting each of the largest archetypes in two. Robust K-medoids are used since the species-specific coefficients can be extreme e.g., due to separation with binary responses
         .split_archetypes <- function(fit) {
             to_split <- order(fit$archetype_sizes, decreasing = TRUE) # Order by size, largest first
             to_split <- to_split[fit$archetype_sizes[to_split] >= 4] # Only consider archetypes with at least 4 species (so that each of the two new archetypes has at least 2 species)s
@@ -125,8 +126,8 @@ select_curvature <- function(...,
             out2 <- lapply(to_split[1:(min(num_splitmerge, length(to_split)))], function(j) {
                 out <- as.vector(fit$species_groupings)
                 Ind <- which(out == j)
-                split_fit <- stats::kmeans(apply(species_specific_alpha[Ind, , drop = FALSE], 2, rank), centers = 2, nstart = 20)
-                out[Ind[split_fit$cluster == 2]] <- length(fit$archetype_sizes) + 1
+                split_fit <- cluster::pam(species_specific_alpha[Ind, , drop = FALSE], k = 2, metric = "manhattan")
+                out[Ind[split_fit$clustering == 2]] <- length(fit$archetype_sizes) + 1
                 return(out)
                 })
             
