@@ -119,10 +119,10 @@ select_curvature <- function(...,
         #' ## Perform the split pass
         #' Starting groupings obtained by splitting each of the largest archetypes in two. Ranks are used since the species-specific coefficients can be extreme e.g., due to separation with binary responses
         .split_archetypes <- function(fit) {
-            to_split <- order(fit$archetype_sizes, decreasing = TRUE)
-            to_split <- to_split[fit$archetype_sizes[to_split] >= 4]
-            
-            out2 <- lapply(to_split[seq_len(min(num_splitmerge, length(to_split)))], function(j) {
+            to_split <- order(fit$archetype_sizes, decreasing = TRUE) # Order by size, largest first
+            to_split <- to_split[fit$archetype_sizes[to_split] >= 4] # Only consider archetypes with at least 4 species (so that each of the two new archetypes has at least 2 species)s
+              
+            out2 <- lapply(to_split[1:(min(num_splitmerge, length(to_split)))], function(j) {
                 out <- as.vector(fit$species_groupings)
                 Ind <- which(out == j)
                 split_fit <- stats::kmeans(apply(species_specific_alpha[Ind, , drop = FALSE], 2, rank), centers = 2, nstart = 20)
@@ -143,7 +143,7 @@ select_curvature <- function(...,
         #' Starting groupings obtained by merging pairs of archetypes, based on centered linear predictors (since any shift is absorbed by the species-specific intercepts)
         .merge_archetypes <- function(fit) {
             sizes <- fit$archetype_sizes
-            pairs <- utils::combn(length(sizes), 2)
+            pairs <- utils::combn(length(sizes), 2) # Find all pairs of archetypes to merge
             
             centered_lp <- scale(fit$archetype_linear_predictor, center = TRUE, scale = FALSE)
             cost <- apply(pairs, 2, function(p) prod(sizes[p]) / sum(sizes[p]) * mean((centered_lp[, p[1]] - centered_lp[, p[2]])^2)) # Adjust by the sizes of the two archetypes being merged
@@ -190,7 +190,7 @@ select_curvature <- function(...,
     #' # Wrap up and create summary table
     ##---------------------------------
     selection_table <- data.frame(num_archetypes = candidate_archetypes,
-                                  smallest_archetype <- as.vector(sapply(fits, function(x) min(x$archetype_sizes))),
+                                  smallest_archetype = as.vector(sapply(fits, function(x) min(x$archetype_sizes))),
                                   criterion = criterion,
                                   improvement = c(NA, improvement),
                                   curvature = c(NA, curvature, NA),
