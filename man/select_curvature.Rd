@@ -25,10 +25,9 @@ A list containing the following elements (not necessarily in order):
 \itemize{
 \item \code{call} The matched function call.
 \item \code{selected_num_archetypes} The selected number of archetypes.
-\item \code{selected_fit} The fitted SAGEE model corresponding to the selected number of archetypes.
 \item \code{selection_table} A data frame summarizing the results, including the number of archetypes, pseudo-log-likelihood, criterion, improvement, and curvature ratio.
-\item \code{criterion_perspecies} A vector of the pseudo-log-likelihood values per species for each candidate number of archetypes.
-\item \code{start_groupings} A list containing the starting groupings which led to the fit for each candidate number of archetypes. These can be passed to the \code{start_groupings} argument of \code{\link[=SAGEE]{SAGEE()}} to refit the models.
+\item \code{selected_fit} The fitted SAGEE model corresponding to the selected number of archetypes.
+\item \code{start_groupings} A list containing the starting groupings which led to the fit for each candidate number of archetypes. These can be passed to the \code{start_groupings} argument of \code{\link[=SAGEE]{SAGEE()}} to refit the models. Note if \code{num_splitmerge} is supplied, then re-running the call in \code{selected_fit} without these may lead to a different (poorer) fit.
 }
 }
 \description{
@@ -50,9 +49,9 @@ For more complex data though, \code{\link[=SAGEE]{SAGEE()}} may converge to a po
 \item A \emph{forward} pass from the smallest to the largest values in \code{candidate_archetypes}, where a SAGEE with \eqn{g} archetypes is refitted using starting groupings obtained by splitting an archetype from the previous fit with \eqn{g-1} archetypes into two. Each split is based on applying k-medoids to the species-specific coefficients.
 \item A \emph{backward} pass from the largest to the smallest values in \code{candidate_archetypes}, where SAGEE with \eqn{g} archetypes is refitted using starting groupings obtained by merging two of the archetypes in the fit with \eqn{g+1} archetypes. The pairs which are most similar, while accounting for their sizes, are tried first.
 }
-In each of the passes, a refit replaces the existing fit only if it has a larger pseudo-log-likelihood. Needless to say, computationally the above can take much longer than the default, and (so) we recommend using it in conjunction with setting \code{cov_type = "independence"} in \code{\link[=SAGEE]{SAGEE()}}. But the hope is that it will lead to be a more stable and confident choice for the selected number of archetypes.
+In each of the passes, a refit replaces the existing fit only if it has a larger pseudo-log-likelihood. Needless to say, computationally the above can take much longer than the default, and (so) we recommend using it in conjunction with setting \verb{srking_correlation_control = list(cor_type = "independence")"} in \code{\link[=SAGEE]{SAGEE()}}. But the hope is that it will lead to a more stable and confident choice for the selected number of archetypes.
 
-Note by construction of the method, the first and last candidate values are not considered for selection. Therefore, please ensure that the "desired" selected number of archetypes is not at the boundary of the candidate values.
+Note by construction of the method, the first and last candidate values are not considered for selection. If \code{num_splitmerge} is supplied, then the second largest candidate value is also not considered, since the fit at the largest value is only improved by the forward pass and this can inflate the curvature ratio next to it. Therefore, please ensure that the "desired" selected number of archetypes is not at the boundary of the candidate values.
 }
 \references{
 Zhang, Y., Mandziuk J, Quek C. H., and Goh, B.W. (2017).

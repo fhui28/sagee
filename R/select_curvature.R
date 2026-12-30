@@ -24,18 +24,17 @@
 #'   \item A *forward* pass from the smallest to the largest values in `candidate_archetypes`, where a SAGEE with \eqn{g} archetypes is refitted using starting groupings obtained by splitting an archetype from the previous fit with \eqn{g-1} archetypes into two. Each split is based on applying k-medoids to the species-specific coefficients.
 #'   \item A *backward* pass from the largest to the smallest values in `candidate_archetypes`, where SAGEE with \eqn{g} archetypes is refitted using starting groupings obtained by merging two of the archetypes in the fit with \eqn{g+1} archetypes. The pairs which are most similar, while accounting for their sizes, are tried first.
 #'   }
-#' In each of the passes, a refit replaces the existing fit only if it has a larger pseudo-log-likelihood. Needless to say, computationally the above can take much longer than the default, and (so) we recommend using it in conjunction with setting `cov_type = "independence"` in [SAGEE()]. But the hope is that it will lead to be a more stable and confident choice for the selected number of archetypes. 
+#' In each of the passes, a refit replaces the existing fit only if it has a larger pseudo-log-likelihood. Needless to say, computationally the above can take much longer than the default, and (so) we recommend using it in conjunction with setting `srking_correlation_control = list(cor_type = "independence")"` in [SAGEE()]. But the hope is that it will lead to a more stable and confident choice for the selected number of archetypes. 
 #'
-#' Note by construction of the method, the first and last candidate values are not considered for selection. Therefore, please ensure that the "desired" selected number of archetypes is not at the boundary of the candidate values.
+#' Note by construction of the method, the first and last candidate values are not considered for selection. If `num_splitmerge` is supplied, then the second largest candidate value is also not considered, since the fit at the largest value is only improved by the forward pass and this can inflate the curvature ratio next to it. Therefore, please ensure that the "desired" selected number of archetypes is not at the boundary of the candidate values.
 #'
 #' @return A list containing the following elements (not necessarily in order):
 #' \itemize{
 #'   \item \code{call} The matched function call.
 #'   \item \code{selected_num_archetypes} The selected number of archetypes.
-#'   \item \code{selected_fit} The fitted SAGEE model corresponding to the selected number of archetypes.
 #'   \item \code{selection_table} A data frame summarizing the results, including the number of archetypes, pseudo-log-likelihood, criterion, improvement, and curvature ratio.
-#'   \item \code{criterion_perspecies} A vector of the pseudo-log-likelihood values per species for each candidate number of archetypes.
-#'   \item \code{start_groupings} A list containing the starting groupings which led to the fit for each candidate number of archetypes. These can be passed to the `start_groupings` argument of [SAGEE()] to refit the models.
+#'   \item \code{selected_fit} The fitted SAGEE model corresponding to the selected number of archetypes.
+#'   \item \code{start_groupings} A list containing the starting groupings which led to the fit for each candidate number of archetypes. These can be passed to the `start_groupings` argument of [SAGEE()] to refit the models. Note if `num_splitmerge` is supplied, then re-running the call in `selected_fit` without these may lead to a different (poorer) fit.
 #' }
 #'
 #'
@@ -53,7 +52,6 @@
 #'
 #' @importFrom cluster pam
 #' @importFrom utils combn
-#' @importFrom stats kmeans
 #' @export
 #' @md
 select_curvature <- function(...,
@@ -98,7 +96,6 @@ select_curvature <- function(...,
     names(fits) <- paste0("archetype", candidate_archetypes)
 
     
-    initial_criterion <- sapply(fits, function(x) { -2 * x$pseudo_logLik })
     if(!is.null(num_splitmerge)) {
         species_specific_alpha <- fits[[1]]$species_specific_alpha # These do not depend on the number of archetypes and so can be pulled from any of the fits
         
@@ -121,7 +118,7 @@ select_curvature <- function(...,
         #' Starting groupings obtained by splitting each of the largest archetypes in two. Robust K-medoids are used since the species-specific coefficients can be extreme e.g., due to separation with binary responses
         .split_archetypes <- function(fit) {
             to_split <- order(fit$archetype_sizes, decreasing = TRUE) # Order by size, largest first
-            to_split <- to_split[fit$archetype_sizes[to_split] >= 4] # Only consider archetypes with at least 4 species (so that each of the two new archetypes has at least 2 species)s
+            to_split <- to_split[fit$archetype_sizes[to_split] >= 4] # Only consider archetypes with at least 4 species
               
             out2 <- lapply(to_split[1:(min(num_splitmerge, length(to_split)))], function(j) {
                 out <- as.vector(fit$species_groupings)
@@ -172,7 +169,7 @@ select_curvature <- function(...,
     
     #' ## Calculate the criterion
     criterion <- sapply(fits, function(x) { -2 * x$pseudo_logLik })
-    criterion_perspecies <- sapply(fits, function(x) { -2 * x$pseudo_logLik_perspecies })
+    # criterion_perspecies <- sapply(fits, function(x) { -2 * x$pseudo_logLik_perspecies })
     improvement <- -diff(criterion)
     names(improvement) <- paste0(candidate_archetypes[-length(candidate_archetypes)], "_to_", candidate_archetypes[-1])
     curvature <- improvement[-length(improvement)] / improvement[-1]
@@ -202,15 +199,17 @@ select_curvature <- function(...,
     selected_call[[1]] <- quote(SAGEE)
     selected_call$candidate_archetypes <- NULL
     selected_call$trace <- NULL
+    selected_call$num_splitmerge <- NULL
     selected_call$num_archetypes <- selected_num_archetypes
     selected_fit$call <- selected_call
     rm(selected_call)
     
     out <- list(call = match.call(),
                 selected_num_archetypes = selected_num_archetypes,
-                selected_fit = selected_fit,
                 selection_table = selection_table,
-                start_groupings = lapply(fits, function(x) x$start_groupings),
-                criterion_perspecies = criterion_perspecies)
+                selected_fit = selected_fit,
+                start_groupings = lapply(fits, function(x) x$start_groupings))
+    
+    class(out) <- "SAGEE_curvature"
     return(out)
     }
