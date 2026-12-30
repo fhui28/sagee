@@ -438,7 +438,7 @@ predict.sagee <- function(object,
             make_adjusted_pred <- pmax(make_adjusted_pred, 0.001)
         # check_issues <-  sapply(make_adjusted_pred, object$family$validmu)
         # make_adjusted_pred[!check_issues] <- mu_new[,i][!check_issues]
-        # adjusted_mu_new[, i] <- make_adjusted_pred
+        adjusted_mu_new[, i] <- make_adjusted_pred
 
         if(intervals) {
             T1 <- var_new[, i] # Diagonal of A_new^{1/2} R_{new,new} A_new^{1/2}, noting diag(R_new,new) = 1
