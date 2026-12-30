@@ -42,15 +42,17 @@
 #' @author
 #' Francis K. C. Hui \email{fhui28@gmail.com}
 #'
-#'
+#' @importFrom utils combn
+#' @importFrom stats kmeans
 #' @export
 #' @md
 select_curvature <- function(...,
                              candidate_archetypes,
+                             num_splitmerge = NULL,
                              trace = TRUE) {
 
     ##---------------------------------
-    #' ## Validate candidate values
+    #' # Validate candidate values
     ##---------------------------------
     if(!is.numeric(candidate_archetypes) || length(candidate_archetypes) < 3 || any(candidate_archetypes != as.integer(candidate_archetypes)))
         stop("candidate_archetypes must contain at least three ", "positive integers in consecutive order.")
@@ -63,9 +65,18 @@ select_curvature <- function(...,
     if("num_archetypes" %in% names(sagee_args))
         stop("Do not supply num_archetypes through ...")
 
-
+    if(!is.null(num_splitmerge)) {
+        if(!is.numeric(num_splitmerge) || length(num_splitmerge) != 1 || num_splitmerge < 1 || num_splitmerge != as.integer(num_splitmerge))
+            stop("num_splitmerge must either be NULL or a positive integer.")
+        if(length(candidate_archetypes) < 4)
+            stop("candidate_archetypes must contain at least four consecutive integers when num_splitmerge is supplied.")
+        if(any(c("start_alpha", "start_beta", "start_groupings") %in% names(sagee_args)))
+            stop("start_alpha, start_beta, and start_groupings can not be supplied when num_splitmerge is supplied.")
+        }
+    
+    
     ##---------------------------------
-    #' ## Fit candidate models
+    #' # Fit candidate models
     ##---------------------------------
     fits <- lapply(candidate_archetypes, function(g) {
         if(trace)
@@ -76,13 +87,91 @@ select_curvature <- function(...,
 
     names(fits) <- paste0("archetype", candidate_archetypes)
 
+    
+    initial_criterion <- sapply(fits, function(x) { -2 * x$pseudo_logLik })
+    if(!is.null(num_splitmerge)) {
+        species_specific_alpha <- fits[[1]]$species_specific_alpha # These do not depend on the number of archetypes and so can be pulled from any of the fits
+        
+        #' Refit SAGEE from each starting grouping, and return the best fit including the existing one. 
+        .improve_fit <- function(fit, all_starts) {
+            for(cw_start in all_starts) {
+                new_fit <- try(do.call(SAGEE, c(sagee_args, 
+                                                list(num_archetypes = length(fit$archetype_sizes), 
+                                                     start_groupings = cw_start))), 
+                               silent = TRUE)
+                
+                if(!inherits(new_fit, "try-error") && new_fit$pseudo_logLik > fit$pseudo_logLik)
+                    fit <- new_fit
+                }
+            
+            return(fit)
+            }
+        
+        #' ## Perform the split pass
+        #' Starting groupings obtained by splitting each of the largest archetypes in two. Ranks are used since the species-specific coefficients can be extreme e.g., due to separation with binary responses
+        .split_archetypes <- function(fit) {
+            to_split <- order(fit$archetype_sizes, decreasing = TRUE)
+            to_split <- to_split[fit$archetype_sizes[to_split] >= 4]
+            
+            out2 <- lapply(to_split[seq_len(min(num_splitmerge, length(to_split)))], function(j) {
+                out <- as.vector(fit$species_groupings)
+                Ind <- which(out == j)
+                split_fit <- stats::kmeans(apply(species_specific_alpha[Ind, , drop = FALSE], 2, rank), centers = 2, nstart = 20)
+                out[Ind[split_fit$cluster == 2]] <- length(fit$archetype_sizes) + 1
+                return(out)
+                })
+            
+            return(out2)
+            }
+        for(l in 2:length(fits)) {
+            if(trace)
+                message("Forward pass: splitting to obtain ", candidate_archetypes[l], " archetypes...")
+            fits[[l]] <- .improve_fit(fit = fits[[l]], 
+                                      all_starts = .split_archetypes(fits[[l - 1]]))
+            }
+
+        #' ## Perform the merge pass
+        #' Starting groupings obtained by merging pairs of archetypes, based on centered linear predictors (since any shift is absorbed by the species-specific intercepts)
+        .merge_archetypes <- function(fit) {
+            sizes <- fit$archetype_sizes
+            pairs <- utils::combn(length(sizes), 2)
+            
+            centered_lp <- scale(fit$archetype_linear_predictor, center = TRUE, scale = FALSE)
+            cost <- apply(pairs, 2, function(p) prod(sizes[p]) / sum(sizes[p]) * mean((centered_lp[, p[1]] - centered_lp[, p[2]])^2)) # Adjust by the sizes of the two archetypes being merged
+            
+            out2 <- lapply(order(cost)[1:min(num_splitmerge, ncol(pairs))], function(l) {
+                out <- as.vector(fit$species_groupings)
+                out[out == pairs[2, l]] <- pairs[1, l]
+                return(match(out, sort(unique(out)))) # Relabel as 1, 2, ...
+                })
+            
+            return(out2)
+            }
+        for(l in (length(fits) - 1):1) {
+            if(candidate_archetypes[l] == 1) # Only one grouping is possible
+                next;
+            if(trace)
+                message("Backward pass: merging to obtain ", candidate_archetypes[l], " archetypes...")
+            fits[[l]] <- .improve_fit(fit = fits[[l]], 
+                                      all_starts = .merge_archetypes(fits[[l + 1]]))
+            }
+        
+        rm(.merge_archetypes, .split_archetypes)
+        }
+    
+    
     #' ## Calculate the criterion
     criterion <- sapply(fits, function(x) { -2 * x$pseudo_logLik })
     criterion_perspecies <- sapply(fits, function(x) { -2 * x$pseudo_logLik_perspecies })
     improvement <- -diff(criterion)
     names(improvement) <- paste0(candidate_archetypes[-length(candidate_archetypes)], "_to_", candidate_archetypes[-1])
     curvature <- improvement[-length(improvement)] / improvement[-1]
-
+    if(!is.null(num_splitmerge)) {
+        curvature[length(curvature)] <- NA
+        if(all(is.na(curvature)))
+            stop("No curvature ratios could be calculated. Please consider a wider range of candidate_archetypes.")
+        }
+    
     curvature_archetypes <- candidate_archetypes[2:(length(candidate_archetypes) - 1)]
     selected_num_archetypes <- curvature_archetypes[which.max(curvature)]
     selected_fit_index <- match(selected_num_archetypes, candidate_archetypes)
@@ -92,6 +181,7 @@ select_curvature <- function(...,
     #' # Wrap up and create summary table
     ##---------------------------------
     selection_table <- data.frame(num_archetypes = candidate_archetypes,
+                                  smallest_archetype <- as.vector(sapply(fits, function(x) min(x$archetype_sizes))),
                                   criterion = criterion,
                                   improvement = c(NA, improvement),
                                   curvature = c(NA, curvature, NA),
