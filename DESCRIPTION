@@ -16,6 +16,7 @@ Depends:
     fields
 Imports: 
     bindata,
+    cluster,
     doParallel,
     foreach,
     glm2,
