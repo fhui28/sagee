@@ -4,12 +4,19 @@
 \alias{select_curvature}
 \title{Select the Number of Archetypes by the Simple Curvature Method}
 \usage{
-select_curvature(..., candidate_archetypes, trace = TRUE)
+select_curvature(
+  ...,
+  candidate_archetypes,
+  num_splitmerge = NULL,
+  trace = TRUE
+)
 }
 \arguments{
 \item{...}{Arguments passed to \code{\link[=SAGEE]{SAGEE()}}. Among other arguments, the \code{num_archetypes} argument must \emph{not} be supplied because it is set internally from \code{candidate_archetypes}.}
 
 \item{candidate_archetypes}{An increasing integer vector containing the candidate numbers of archetypes. At least three consecutive candidate values are required.}
+
+\item{num_splitmerge}{Either \code{NULL} (the default), in which case SAGEE is fitted once for each candidate value and the curvature method is applied directly, or a positive integer specifying the maximum number of additional starting groupings tried for each candidate value in each of the split and merge passes; see Details for more information.}
 
 \item{trace}{Logical value indicating whether progress messages should be printed.}
 }
@@ -21,6 +28,7 @@ A list containing the following elements (not necessarily in order):
 \item \code{selected_fit} The fitted SAGEE model corresponding to the selected number of archetypes.
 \item \code{selection_table} A data frame summarizing the results, including the number of archetypes, pseudo-log-likelihood, criterion, improvement, and curvature ratio.
 \item \code{criterion_perspecies} A vector of the pseudo-log-likelihood values per species for each candidate number of archetypes.
+\item \code{start_groupings} A list containing the starting groupings which led to the fit for each candidate number of archetypes. These can be passed to the \code{start_groupings} argument of \code{\link[=SAGEE]{SAGEE()}} to refit the models.
 }
 }
 \description{
@@ -36,6 +44,13 @@ where \eqn{J_g = -2 \ell_g} and \eqn{\ell_g} denotes the SAGEE pseudo-log-likeli
 }
 \details{
 See Zhang et al., (2017) for the (very simple!) idea and mathematical principles underlying the curvature method for selecting the number of clusters.
+
+For more complex data though, \code{\link[=SAGEE]{SAGEE()}} may converge to a poor local solution for some of the candidate values, and the curvature ratio can be very sensitive to this. Supplying a positive integer to \code{num_splitmerge} is one attempt to try and tackle this problem, in which case two "passes" are performed after the above initial fits:
+\enumerate{
+\item A \emph{forward} pass from the smallest to the largest values in \code{candidate_archetypes}, where a SAGEE with \eqn{g} archetypes is refitted using starting groupings obtained by splitting an archetype from the previous fit with \eqn{g-1} archetypes into two. Each split is based on applying k-means to the species-specific coefficients.
+\item A \emph{backward} pass from the largest to the smallest values in \code{candidate_archetypes}, where SAGEE with \eqn{g} archetypes is refitted using starting groupings obtained by merging two of the archetypes in the fit with \eqn{g+1} archetypes. The pairs which are most similar, while accounting for their sizes, are tried first.
+}
+In each of the passes, a refit replaces the existing fit only if it has a larger pseudo-log-likelihood. Needless to say, computationally the above can take much longer than the default, and (so) we recommend using it in conjunction with setting \code{cov_type = "independence"} in \code{\link[=SAGEE]{SAGEE()}}. But the hope is that it will lead to be a more stable and confident choice for the selected number of archetypes.
 
 Note by construction of the method, the first and last candidate values are not considered for selection. Therefore, please ensure that the "desired" selected number of archetypes is not at the boundary of the candidate values.
 }
